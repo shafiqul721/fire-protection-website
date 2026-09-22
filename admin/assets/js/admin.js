@@ -1,0 +1,196 @@
+// ---------- Generic modal open/close ----------
+// Trigger: <button data-modal-open="order-109">   Close: <button data-modal-close>
+document.addEventListener('click', (e) => {
+  const opener = e.target.closest('[data-modal-open]');
+  if (opener) {
+    const id = opener.getAttribute('data-modal-open');
+    document.getElementById('modal-' + id)?.classList.add('active');
+    return;
+  }
+  const closer = e.target.closest('[data-modal-close]');
+  if (closer) {
+    closer.closest('.modal-overlay')?.classList.remove('active');
+    return;
+  }
+  // click on the dimmed backdrop itself closes it
+  if (e.target.classList.contains('modal-overlay')) {
+    e.target.classList.remove('active');
+  }
+});
+
+// ---------- Toolbar filter chips (client-side row filter, e.g. Orders: ALL/PENDING/APPROVED) ----------
+document.querySelectorAll('[data-filter-group]').forEach((group) => {
+  const chips = group.querySelectorAll('.filter-chip');
+  const targetSelector = group.dataset.filterTarget;
+  chips.forEach((chip) => {
+    chip.addEventListener('click', () => {
+      chips.forEach((c) => c.classList.remove('active'));
+      chip.classList.add('active');
+      const filter = chip.dataset.filterValue;
+      document.querySelectorAll(targetSelector).forEach((row) => {
+        row.style.display = (filter === 'all' || row.dataset.status === filter) ? '' : 'none';
+      });
+    });
+  });
+});
+
+// ---------- Live search filter ----------
+document.querySelectorAll('[data-search-target]').forEach((input) => {
+  input.addEventListener('input', () => {
+    const q = input.value.trim().toLowerCase();
+    document.querySelectorAll(input.dataset.searchTarget).forEach((row) => {
+      row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+    });
+  });
+});
+
+// ==================================================================
+// CALENDAR (month + week view). Real events come from PHP via
+// window.CALENDAR_EVENTS. Sticky notes are a lightweight, per-browser
+// convenience stored in localStorage (freeform reminders — not
+// synced to the database or visible to other staff).
+// ==================================================================
+(function () {
+  const monthView = document.getElementById('cal-month-view');
+  if (!monthView) return; // not on the calendar page
+
+  const EVENTS = window.CALENDAR_EVENTS || [];
+  const TODAY = new Date();
+  let calCursor = new Date(TODAY);
+  let calView = 'month';
+
+  const NOTES_KEY = 'kaiser_admin_calendar_notes';
+  function loadNotes() {
+    try { return JSON.parse(localStorage.getItem(NOTES_KEY)) || {}; } catch (e) { return {}; }
+  }
+  function saveNotes(notes) {
+    try { localStorage.setItem(NOTES_KEY, JSON.stringify(notes)); } catch (e) { /* storage unavailable */ }
+  }
+  let stickyNotes = loadNotes();
+  let noteSeq = Date.now();
+
+  function eventsOn(dateStr) { return EVENTS.filter((e) => e.date === dateStr); }
+  function dstr(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function sameDay(a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
+
+  window.addNote = function (dateStr) {
+    stickyNotes[dateStr] = stickyNotes[dateStr] || [];
+    stickyNotes[dateStr].push({ id: noteSeq++, text: 'New note...' });
+    saveNotes(stickyNotes);
+    renderCalendar();
+  };
+  window.deleteNote = function (dateStr, id) {
+    stickyNotes[dateStr] = (stickyNotes[dateStr] || []).filter((n) => n.id !== id);
+    saveNotes(stickyNotes);
+    renderCalendar();
+  };
+  window.updateNoteText = function (dateStr, id, text) {
+    const n = (stickyNotes[dateStr] || []).find((n) => n.id === id);
+    if (n) { n.text = text; saveNotes(stickyNotes); }
+  };
+
+  window.setCalView = function (v) {
+    calView = v;
+    document.getElementById('btn-view-month').classList.toggle('active', v === 'month');
+    document.getElementById('btn-view-week').classList.toggle('active', v === 'week');
+    document.getElementById('cal-month-view').style.display = v === 'month' ? '' : 'none';
+    document.getElementById('cal-week-view').style.display = v === 'week' ? '' : 'none';
+    renderCalendar();
+  };
+  window.calToday = function () { calCursor = new Date(TODAY); renderCalendar(); };
+  window.calShift = function (dir) {
+    if (calView === 'month') calCursor.setMonth(calCursor.getMonth() + dir);
+    else calCursor.setDate(calCursor.getDate() + dir * 7);
+    renderCalendar();
+  };
+
+  const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const WEEKDAY_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+  function renderMonth() {
+    const y = calCursor.getFullYear(), m = calCursor.getMonth();
+    document.getElementById('cal-title').textContent = MONTH_NAMES[m] + ' ' + y;
+
+    const firstOfMonth = new Date(y, m, 1);
+    const startDow = firstOfMonth.getDay();
+    const gridStart = new Date(y, m, 1 - startDow);
+
+    let html = '<div class="cal-month"><div class="cal-weekday-row">'
+      + WEEKDAY_SHORT.map((w) => '<div>' + w + '</div>').join('') + '</div><div class="cal-month-grid">';
+
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(gridStart); d.setDate(gridStart.getDate() + i);
+      const ds = dstr(d);
+      const otherMonth = d.getMonth() !== m;
+      const isToday = sameDay(d, TODAY);
+      const evs = eventsOn(ds);
+      const notes = stickyNotes[ds] || [];
+
+      html += '<div class="cal-day ' + (otherMonth ? 'other-month' : '') + ' ' + (isToday ? 'today' : '') + '">'
+        + '<div class="cal-day-head"><span class="cal-daynum">' + d.getDate() + '</span>'
+        + '<span class="cal-addnote" onclick="addNote(\'' + ds + '\')">+</span></div>';
+      evs.forEach((e) => { html += '<div class="cal-event" title="' + escapeAttr(e.label) + '">' + e.time + ' ' + escapeHtml(e.label) + '</div>'; });
+      if (notes.length) {
+        html += '<div class="cal-day-notes">';
+        notes.forEach((n) => {
+          html += '<div class="cal-note" contenteditable="true" onblur="updateNoteText(\'' + ds + '\',' + n.id + ',this.textContent)">'
+            + '<span class="cal-note-del" onclick="event.stopPropagation();deleteNote(\'' + ds + '\',' + n.id + ')">×</span>'
+            + escapeHtml(n.text) + '</div>';
+        });
+        html += '</div>';
+      }
+      html += '</div>';
+    }
+    html += '</div></div>';
+    monthView.innerHTML = html;
+  }
+
+  function renderWeek() {
+    const weekView = document.getElementById('cal-week-view');
+    const d0 = new Date(calCursor);
+    d0.setDate(d0.getDate() - d0.getDay());
+    const days = [...Array(7)].map((_, i) => { const d = new Date(d0); d.setDate(d0.getDate() + i); return d; });
+    document.getElementById('cal-title').textContent =
+      MONTH_NAMES[days[0].getMonth()].slice(0, 3) + ' ' + days[0].getDate() + ' – ' + MONTH_NAMES[days[6].getMonth()].slice(0, 3) + ' ' + days[6].getDate() + ', ' + days[6].getFullYear();
+
+    const startHour = 8, endHour = 18;
+    let head = '<div class="cal-week-head"><div></div>';
+    days.forEach((d) => {
+      const isToday = sameDay(d, TODAY);
+      head += '<div class="' + (isToday ? 'today' : '') + '"><div class="cal-week-daylabel">' + WEEKDAY_SHORT[d.getDay()] + '</div><div class="cal-week-daynum">' + d.getDate() + '</div></div>';
+    });
+    head += '</div>';
+
+    let body = '<div class="cal-week-body"><div class="cal-hour-col">';
+    for (let h = startHour; h <= endHour; h++) { body += '<div class="cal-hour-label">' + (h % 12 === 0 ? 12 : h % 12) + (h < 12 ? 'am' : 'pm') + '</div>'; }
+    body += '</div>';
+
+    days.forEach((d) => {
+      const ds = dstr(d);
+      const totalHeight = (endHour - startHour + 1) * 52;
+      let col = '<div class="cal-day-col" style="height:' + totalHeight + 'px;">';
+      col += '<div class="cal-week-addnote" onclick="addNote(\'' + ds + '\')">+</div>';
+      for (let h = startHour; h <= endHour; h++) { col += '<div class="cal-hour-row"></div>'; }
+      eventsOn(ds).forEach((e) => {
+        const [eh, em] = e.time.split(':').map(Number);
+        const top = (eh - startHour) * 52 + (em / 60) * 52;
+        col += '<div class="cal-week-event" style="top:' + top + 'px;height:44px;">' + e.time + '<br>' + escapeHtml(e.label) + '</div>';
+      });
+      (stickyNotes[ds] || []).forEach((n, idx) => {
+        const top = (endHour - startHour + 1) * 52 - 60 - idx * 4;
+        col += '<div class="cal-note" contenteditable="true" style="position:absolute;left:3px;right:3px;top:' + Math.max(top, 4) + 'px;" onblur="updateNoteText(\'' + ds + '\',' + n.id + ',this.textContent)">'
+          + '<span class="cal-note-del" onclick="event.stopPropagation();deleteNote(\'' + ds + '\',' + n.id + ')">×</span>' + escapeHtml(n.text) + '</div>';
+      });
+      col += '</div>';
+      body += col;
+    });
+    body += '</div>';
+    weekView.innerHTML = '<div class="cal-week">' + head + body + '</div>';
+  }
+
+  function escapeHtml(str) { const d = document.createElement('div'); d.textContent = str; return d.innerHTML; }
+  function escapeAttr(str) { return String(str).replace(/"/g, '&quot;'); }
+
+  function renderCalendar() { if (calView === 'month') renderMonth(); else renderWeek(); }
+  renderCalendar();
+})();

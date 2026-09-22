@@ -1,0 +1,151 @@
+<?php
+require_once __DIR__ . '/includes/admin-auth.php';
+require_admin_login();
+
+$active_page = 'sales';
+$page_title = 'Sales & Order';
+$successMsg = admin_flash_get('success');
+
+$monthRevenue = (float) $pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE status='paid' AND MONTH(created_at)=MONTH(CURDATE()) AND YEAR(created_at)=YEAR(CURDATE())")->fetchColumn();
+$pendingCount = (int) $pdo->query("SELECT COUNT(*) FROM orders WHERE fulfillment_status='pending' AND status='paid'")->fetchColumn();
+$approvedTodayCount = (int) $pdo->query("SELECT COUNT(*) FROM orders WHERE fulfillment_status='approved' AND DATE(created_at)=CURDATE()")->fetchColumn();
+$avgOrderValue = (float) $pdo->query("SELECT COALESCE(AVG(total),0) FROM orders WHERE status='paid'")->fetchColumn();
+
+// last 6 months revenue, oldest first
+$revenueByMonth = [];
+for ($i = 5; $i >= 0; $i--) {
+    $label = date('M', strtotime("-$i months"));
+    $ym = date('Y-m', strtotime("-$i months"));
+    $stmt = $pdo->prepare("SELECT COALESCE(SUM(total),0) FROM orders WHERE status='paid' AND DATE_FORMAT(created_at,'%Y-%m') = ?");
+    $stmt->execute([$ym]);
+    $revenueByMonth[$label] = (float) $stmt->fetchColumn();
+}
+$maxRevenue = max(array_merge(array_values($revenueByMonth), [1]));
+
+$topProducts = $pdo->query("
+  SELECT p.name, SUM(oi.quantity) AS qty
+  FROM order_items oi JOIN products p ON p.id = oi.product_id
+  JOIN orders o ON o.id = oi.order_id AND o.status = 'paid'
+  GROUP BY p.id ORDER BY qty DESC LIMIT 5
+")->fetchAll();
+
+$orders = $pdo->query("
+  SELECT o.*, u.name AS customer_name,
+    (SELECT GROUP_CONCAT(CONCAT(oi.quantity,'x ',p.name) SEPARATOR ', ') FROM order_items oi JOIN products p ON p.id=oi.product_id WHERE oi.order_id = o.id) AS items_summary
+  FROM orders o JOIN users u ON u.id = o.user_id
+  ORDER BY o.created_at DESC LIMIT 30
+")->fetchAll();
+$countAll = count($orders);
+$countPending = count(array_filter($orders, fn($o) => $o['fulfillment_status'] === 'pending'));
+$countApproved = count(array_filter($orders, fn($o) => in_array($o['fulfillment_status'], ['approved', 'dispatched'], true)));
+$countRejected = count(array_filter($orders, fn($o) => $o['fulfillment_status'] === 'rejected'));
+
+include __DIR__ . '/includes/admin-head.php';
+include __DIR__ . '/includes/admin-shell-open.php';
+?>
+
+<div class="admin-page-header">
+  <h2>Product Sales &amp; Order Management</h2>
+  <div class="actions"><button class="abtn"><?= admin_icon('download', 15) ?> Export Sales Report</button></div>
+</div>
+
+<?php if ($successMsg): ?><div class="alert alert-success"><?= htmlspecialchars($successMsg) ?></div><?php endif; ?>
+
+<div class="stat-row">
+  <div class="stat-card"><h3>Monthly Revenue</h3><div class="big">RM <?= number_format($monthRevenue, 2) ?></div></div>
+  <div class="stat-card"><h3>Pending Orders</h3><div class="big"><?= $pendingCount ?> Orders</div></div>
+  <div class="stat-card"><h3>Approved Today</h3><div class="big"><?= $approvedTodayCount ?> Orders</div></div>
+  <div class="stat-card"><h3>Avg. Order Value</h3><div class="big">RM <?= number_format($avgOrderValue, 2) ?></div></div>
+</div>
+
+<div class="panel-row">
+  <div class="panel">
+    <h3>Revenue Trends (last 6 months)</h3>
+    <div class="bar-chart">
+      <?php foreach ($revenueByMonth as $label => $val): $h = $maxRevenue > 0 ? max(6, round(($val / $maxRevenue) * 130)) : 6; ?>
+        <div class="bar-wrap">
+          <div class="bar" style="height:<?= $h ?>px;" title="RM <?= number_format($val, 2) ?>"></div>
+          <div class="bar-label"><?= $label ?></div>
+        </div>
+      <?php endforeach; ?>
+    </div>
+  </div>
+  <div class="panel">
+    <h3>Top Selling Equipment</h3>
+    <table>
+      <?php if (empty($topProducts)): ?>
+        <tr><td class="form-note">No paid orders yet.</td></tr>
+      <?php else: $i = 1; foreach ($topProducts as $tp): ?>
+        <tr><td><?= $i++ ?>. <?= htmlspecialchars($tp['name']) ?></td><td class="num"><?= (int)$tp['qty'] ?> sold</td></tr>
+      <?php endforeach; endif; ?>
+    </table>
+  </div>
+</div>
+
+<div class="panel">
+  <h3>Orders Queue</h3>
+  <div class="toolbar" data-filter-group data-filter-target="#orders-table tbody tr">
+    <span class="filter-chip active" data-filter-value="all">ALL (<?= $countAll ?>)</span>
+    <span class="filter-chip" data-filter-value="pending">PENDING (<?= $countPending ?>)</span>
+    <span class="filter-chip" data-filter-value="approved">APPROVED (<?= $countApproved ?>)</span>
+    <span class="filter-chip" data-filter-value="rejected">REJECTED (<?= $countRejected ?>)</span>
+    <input type="search" placeholder="Search Order ID or Customer..." data-search-target="#orders-table tbody tr">
+  </div>
+  <table id="orders-table">
+    <tr><th>Order ID</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th><th></th></tr>
+    <tbody>
+    <?php foreach ($orders as $o):
+      $filterStatus = in_array($o['fulfillment_status'], ['approved', 'dispatched'], true) ? 'approved' : $o['fulfillment_status'];
+      $paymentLabel = $o['status'] === 'paid' ? 'Paid (Stripe)' : ucfirst($o['status']);
+    ?>
+      <tr data-status="<?= $filterStatus ?>">
+        <td>#ORD-<?= str_pad($o['id'], 4, '0', STR_PAD_LEFT) ?></td>
+        <td><?= htmlspecialchars($o['customer_name']) ?></td>
+        <td><?= htmlspecialchars($o['items_summary'] ?: '—') ?></td>
+        <td>RM <?= number_format($o['total'], 2) ?></td>
+        <td><?= htmlspecialchars($paymentLabel) ?></td>
+        <td><span class="status-pill status-<?= $o['fulfillment_status'] ?>"><?= ucfirst($o['fulfillment_status']) ?></span></td>
+        <td>
+          <?php if ($o['fulfillment_status'] === 'pending' && $o['status'] === 'paid'): ?>
+            <button class="abtn abtn-sm" data-modal-open="order-<?= $o['id'] ?>">Review</button>
+          <?php else: ?>
+            <button class="abtn abtn-sm" data-modal-open="order-<?= $o['id'] ?>">Details</button>
+          <?php endif; ?>
+        </td>
+      </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+</div>
+
+<?php include __DIR__ . '/includes/admin-shell-close.php'; ?>
+
+<?php foreach ($orders as $o): ?>
+<div class="modal-overlay" id="modal-order-<?= $o['id'] ?>">
+  <div class="admin-modal">
+    <div class="modal-head"><h3>Review Order #ORD-<?= str_pad($o['id'], 4, '0', STR_PAD_LEFT) ?></h3><button class="modal-close" data-modal-close><?= admin_icon('x', 16) ?></button></div>
+    <div class="mfield"><label>Customer</label><div class="value-box"><?= htmlspecialchars($o['customer_name']) ?> · <?= date('M j, Y', strtotime($o['created_at'])) ?></div></div>
+    <div class="mfield"><label>Items Ordered</label><div class="value-box"><?= htmlspecialchars($o['items_summary'] ?: '—') ?><br>Delivery: RM <?= number_format($o['delivery_fee'], 2) ?> &nbsp; Tax: RM <?= number_format($o['tax'], 2) ?> &nbsp; <strong>Total: RM <?= number_format($o['total'], 2) ?></strong></div></div>
+    <div class="mfield"><label>Payment Verification</label><div class="value-box"><?= $o['status'] === 'paid' ? 'Verified — Stripe session ' . htmlspecialchars($o['stripe_session_id'] ?? '') : ucfirst($o['status']) ?></div></div>
+    <div class="mfield"><label>Current Status</label><div class="value-box"><span class="status-pill status-<?= $o['fulfillment_status'] ?>"><?= ucfirst($o['fulfillment_status']) ?></span><?= $o['rejection_reason'] ? ' — ' . htmlspecialchars($o['rejection_reason']) : '' ?></div></div>
+
+    <?php if ($o['fulfillment_status'] === 'pending' && $o['status'] === 'paid'): ?>
+      <form method="POST" action="ajax/order-action.php">
+        <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
+        <input type="hidden" name="redirect" value="sales.php">
+        <div class="mfield"><label>Rejection Reason (only needed if rejecting)</label><input type="text" name="rejection_reason" placeholder="Optional notes"></div>
+        <div class="modal-actions">
+          <button type="submit" name="action" value="reject" class="abtn abtn-danger">Reject Order</button>
+          <button type="submit" name="action" value="approve" class="abtn abtn-primary">Approve &amp; Dispatch</button>
+        </div>
+      </form>
+    <?php elseif ($o['fulfillment_status'] === 'approved'): ?>
+      <form method="POST" action="ajax/order-action.php">
+        <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
+        <input type="hidden" name="redirect" value="sales.php">
+        <div class="modal-actions"><button type="submit" name="action" value="dispatch" class="abtn abtn-primary">Mark Dispatched</button></div>
+      </form>
+    <?php endif; ?>
+  </div>
+</div>
+<?php endforeach; ?>
