@@ -1,4 +1,4 @@
-<!-- <?php
+<?php
 require_once __DIR__ . '/includes/admin-auth.php';
 
 if (admin_logged_in()) { header('Location: dashboard.php'); exit; }
@@ -57,4 +57,4 @@ include __DIR__ . '/includes/admin-head.php';
   </div>
 </div>
 </body>
-</html> -->
+</html>
