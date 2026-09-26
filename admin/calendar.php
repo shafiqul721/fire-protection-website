@@ -46,8 +46,30 @@ include __DIR__ . '/includes/admin-shell-open.php';
 <div id="cal-week-view" style="display:none;"></div>
 
 <div class="form-note" style="margin-top:14px;">
-  Events are pulled live from the Appointments queue. Hover a day (month view) or a day column (week view) and click the small <strong>+</strong> to drop a sticky note — a personal reminder saved in your browser only (not shared with other staff, not stored in the database).
+  Events are pulled live from the Appointments queue. Hover a day (month view) or a day column (week view) and click the small <strong>+</strong> to add a personal reminder — saved in your browser only (not shared with other staff, not stored in the database).
 </div>
 
 <script>window.CALENDAR_EVENTS = <?= json_encode($events) ?>;</script>
 <?php include __DIR__ . '/includes/admin-shell-close.php'; ?>
+
+<!-- Sticky-note form (single reusable modal, populated by JS for both add and edit) -->
+<div class="modal-overlay" id="modal-note-form">
+  <div class="admin-modal">
+    <div class="modal-head"><h3 id="note-form-heading">Add Reminder</h3><button class="modal-close" data-modal-close><?= admin_icon('x', 16) ?></button></div>
+    <div class="mfield"><label>Date</label><div class="value-box" id="note-form-date"></div></div>
+    <div class="mfield"><label>Title</label><input type="text" id="note-form-title" placeholder="e.g. Call back Apex Logistics"></div>
+    <div class="mfield"><label>Priority</label>
+      <select id="note-form-priority">
+        <option value="Urgent">Urgent</option>
+        <option value="Medium" selected>Medium</option>
+        <option value="Low">Low</option>
+      </select>
+    </div>
+    <div class="mfield"><label>Description</label><textarea id="note-form-description" rows="3" placeholder="Optional details..."></textarea></div>
+    <div class="modal-actions">
+      <button type="button" class="abtn abtn-danger" id="note-form-delete" style="display:none;" onclick="calDeleteFromForm()">Remove</button>
+      <button type="button" class="abtn" data-modal-close>Cancel</button>
+      <button type="button" class="abtn abtn-primary" onclick="calSaveNoteForm()">Save Reminder</button>
+    </div>
+  </div>
+</div>

@@ -22,6 +22,8 @@ for ($i = 5; $i >= 0; $i--) {
 }
 $maxRevenue = max(array_merge(array_values($revenueByMonth), [1]));
 
+$isAdmin = current_admin()['role'] === 'admin';
+
 $topProducts = $pdo->query("
   SELECT p.name, SUM(oi.quantity) AS qty
   FROM order_items oi JOIN products p ON p.id = oi.product_id
@@ -144,6 +146,13 @@ include __DIR__ . '/includes/admin-shell-open.php';
         <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
         <input type="hidden" name="redirect" value="sales.php">
         <div class="modal-actions"><button type="submit" name="action" value="dispatch" class="abtn abtn-primary">Mark Dispatched</button></div>
+      </form>
+    <?php elseif ($o['fulfillment_status'] === 'rejected' && $isAdmin): ?>
+      <form method="POST" action="ajax/order-action.php" onsubmit="return confirm('Permanently delete this order? This cannot be undone.');">
+        <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
+        <input type="hidden" name="action" value="delete">
+        <input type="hidden" name="redirect" value="sales.php">
+        <div class="modal-actions"><button type="submit" class="abtn abtn-danger">Delete Order</button></div>
       </form>
     <?php endif; ?>
   </div>
