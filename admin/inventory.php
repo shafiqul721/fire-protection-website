@@ -34,6 +34,25 @@ function stock_status(array $p): array {
     return [$status, $label];
 }
 
+function product_img_url(?string $path): ?string {
+    return $path ? '../' . htmlspecialchars($path) : null;
+}
+
+// Renders a drag-and-drop image field (the file input covers the zone, so dropping a file on it works natively)
+function img_drop_field(string $id, ?string $current = null): string {
+    $img = $current ? '<img src="../' . htmlspecialchars($current) . '" alt="">' : '';
+    return '<div class="img-drop" id="' . $id . '-zone">' . $img .
+        '<div class="img-drop-hint"' . ($current ? ' style="display:none"' : '') . '>' . admin_icon('box', 26) .
+        '<span><strong>Drag &amp; drop</strong> a photo or click to browse<br><small>JPG, PNG or WEBP · max 3 MB</small></span></div>' .
+        '<input type="file" name="image" id="' . $id . '" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"></div>';
+}
+
+$groups = [];
+foreach ($categories as $cat) {
+    if (!empty($productsByCategory[$cat['id']])) $groups[] = ['id' => (string)$cat['id'], 'name' => $cat['name'], 'items' => $productsByCategory[$cat['id']]];
+}
+if (!empty($productsByCategory['uncategorized'])) $groups[] = ['id' => 'uncategorized', 'name' => 'Uncategorized', 'items' => $productsByCategory['uncategorized']];
+
 include __DIR__ . '/includes/admin-head.php';
 include __DIR__ . '/includes/admin-shell-open.php';
 ?>
@@ -53,71 +72,76 @@ include __DIR__ . '/includes/admin-shell-open.php';
 <?php if ($errorMsg): ?><div class="alert alert-error"><?= htmlspecialchars($errorMsg) ?></div><?php endif; ?>
 
 <div class="stat-row">
-  <div class="stat-card"><h3>Total SKUs</h3><div class="big"><?= $totalSkus ?></div></div>
-  <div class="stat-card"><h3>Low Stock</h3><div class="big"><?= $lowStockCount ?> Items</div></div>
-  <div class="stat-card"><h3>Out of Stock</h3><div class="big"><?= $outOfStockCount ?> Item<?= $outOfStockCount == 1 ? '' : 's' ?></div></div>
-  <div class="stat-card"><h3>Open Maint. Tickets</h3><div class="big"><?= $openTicketsCount ?></div></div>
+  <div class="stat-card"><h3>Total Items</h3><div class="big"><?= $totalSkus ?></div></div>
+  <div class="stat-card"><h3>Available Items</h3><div class="big"><?= max(0, $totalSkus - $lowStockCount - $outOfStockCount) ?></div></div>
+  <div class="stat-card"><h3>Low Stock Items</h3><div class="big"><?= $lowStockCount ?></div></div>
+  <div class="stat-card"><h3>Out of Stock Items</h3><div class="big"><?= $outOfStockCount ?></div></div>
 </div>
 
 <div class="panel" style="margin-bottom:18px;">
-  <h3>Inventory List — by Category</h3>
+  <h3>Inventory — by Category</h3>
 
-  <?php foreach ($categories as $cat): $items = $productsByCategory[$cat['id']] ?? []; if (empty($items)) continue; ?>
-    <div style="margin-bottom:22px;">
-      <div style="font-family:var(--font-head); font-weight:700; font-size:14px; margin-bottom:8px; padding-bottom:6px; border-bottom:2px solid var(--color-border);"><?= htmlspecialchars($cat['name']) ?></div>
-      <table>
-        <tr><th>Item</th><th>Stock</th><th>Status</th><th></th></tr>
-        <?php foreach ($items as $p): [$status, $statusLabel] = stock_status($p); ?>
-          <tr>
-            <td><?= htmlspecialchars($p['name']) ?></td>
-            <td><?= (int)$p['stock'] ?></td>
-            <td><span class="status-pill status-<?= $status ?>"><?= $statusLabel ?></span></td>
-            <td style="display:flex; gap:6px;">
-              <?php if ($status !== 'ok'): ?>
-                <form method="POST" action="ajax/inventory-action.php" style="display:inline;">
-                  <input type="hidden" name="action" value="reorder">
-                  <input type="hidden" name="product_id" value="<?= $p['id'] ?>">
-                  <input type="hidden" name="qty" value="20">
-                  <input type="hidden" name="redirect" value="inventory.php">
-                  <button type="submit" class="abtn abtn-sm">Reorder +20</button>
-                </form>
-              <?php endif; ?>
-              <button type="button" class="abtn abtn-sm" data-modal-open="qty-<?= $p['id'] ?>">Update Qty</button>
-            </td>
-          </tr>
+  <!-- Filter toolbar -->
+  <div class="inv-toolbar">
+    <input type="search" id="inv-search" class="inv-search" placeholder="Search item name...">
+    <select id="inv-cat" class="inv-select">
+      <option value="all">All Categories</option>
+      <?php foreach ($categories as $cat): $n = count($productsByCategory[$cat['id']] ?? []); ?>
+        <option value="<?= $cat['id'] ?>"><?= htmlspecialchars($cat['name']) ?> (<?= $n ?>)</option>
+      <?php endforeach; ?>
+      <?php if (!empty($productsByCategory['uncategorized'])): ?><option value="uncategorized">Uncategorized</option><?php endif; ?>
+    </select>
+    <select id="inv-avail" class="inv-select">
+      <option value="all">All Availability</option>
+      <option value="ok">Available</option>
+      <option value="low">Low Stock</option>
+      <option value="out">Out of Stock</option>
+    </select>
+    <button type="button" class="abtn abtn-primary" id="inv-apply">Apply</button>
+    <button type="button" class="abtn" id="inv-reset">Reset</button>
+  </div>
+
+  <?php foreach ($groups as $g): ?>
+    <section class="inv-group" data-group="<?= htmlspecialchars($g['id']) ?>">
+      <div class="inv-group-title"><?= htmlspecialchars($g['name']) ?> <span><?= count($g['items']) ?> item<?= count($g['items']) == 1 ? '' : 's' ?></span></div>
+      <div class="inv-grid">
+        <?php foreach ($g['items'] as $p): [$status, $statusLabel] = stock_status($p); $img = product_img_url($p['image'] ?? null); ?>
+          <div class="inv-card" data-cat="<?= htmlspecialchars($g['id']) ?>" data-status="<?= $status ?>" data-name="<?= htmlspecialchars(strtolower($p['name'])) ?>">
+            <div class="inv-card-img">
+              <?php if ($img): ?><img src="<?= $img ?>" alt="<?= htmlspecialchars($p['name']) ?>" loading="lazy"><?php else: ?><?= admin_icon('box', 34) ?><?php endif; ?>
+              <span class="status-pill status-<?= $status ?> inv-card-status"><?= $statusLabel ?></span>
+            </div>
+            <div class="inv-card-body">
+              <div class="inv-card-cat"><?= htmlspecialchars($g['name']) ?></div>
+              <div class="inv-card-name"><?= htmlspecialchars($p['name']) ?></div>
+              <?php if (!empty($p['description'])): ?><div class="inv-card-desc"><?= htmlspecialchars($p['description']) ?></div><?php endif; ?>
+              <div class="inv-card-meta"><span>RM <?= number_format((float)$p['price'], 2) ?></span><span><?= (int)$p['stock'] ?> in stock</span></div>
+              <div class="inv-card-actions">
+                <button type="button" class="abtn abtn-sm abtn-primary" data-modal-open="edit-item"
+                        data-product="<?= htmlspecialchars(json_encode([
+                          'id' => (int)$p['id'], 'name' => $p['name'], 'category_id' => $p['category_id'],
+                          'description' => $p['description'] ?? '', 'price' => $p['price'], 'stock' => (int)$p['stock'],
+                          'reorder_level' => (int)$p['reorder_level'], 'image' => $img
+                        ]), ENT_QUOTES) ?>">Edit</button>
+                <button type="button" class="abtn abtn-sm" data-modal-open="qty-<?= $p['id'] ?>">Update Qty</button>
+                <?php if ($status !== 'ok'): ?>
+                  <form method="POST" action="ajax/inventory-action.php" style="display:inline;">
+                    <input type="hidden" name="action" value="reorder">
+                    <input type="hidden" name="product_id" value="<?= $p['id'] ?>">
+                    <input type="hidden" name="qty" value="20">
+                    <input type="hidden" name="redirect" value="inventory.php">
+                    <button type="submit" class="abtn abtn-sm">Reorder +20</button>
+                  </form>
+                <?php endif; ?>
+              </div>
+            </div>
+          </div>
         <?php endforeach; ?>
-      </table>
-    </div>
+      </div>
+    </section>
   <?php endforeach; ?>
 
-  <?php if (!empty($productsByCategory['uncategorized'])): ?>
-    <div style="margin-bottom:22px;">
-      <div style="font-family:var(--font-head); font-weight:700; font-size:14px; margin-bottom:8px; padding-bottom:6px; border-bottom:2px solid var(--color-border);">Uncategorized</div>
-      <table>
-        <tr><th>Item</th><th>Stock</th><th>Status</th><th></th></tr>
-        <?php foreach ($productsByCategory['uncategorized'] as $p): [$status, $statusLabel] = stock_status($p); ?>
-          <tr>
-            <td><?= htmlspecialchars($p['name']) ?></td>
-            <td><?= (int)$p['stock'] ?></td>
-            <td><span class="status-pill status-<?= $status ?>"><?= $statusLabel ?></span></td>
-            <td style="display:flex; gap:6px;">
-              <?php if ($status !== 'ok'): ?>
-                <form method="POST" action="ajax/inventory-action.php" style="display:inline;">
-                  <input type="hidden" name="action" value="reorder">
-                  <input type="hidden" name="product_id" value="<?= $p['id'] ?>">
-                  <input type="hidden" name="qty" value="20">
-                  <input type="hidden" name="redirect" value="inventory.php">
-                  <button type="submit" class="abtn abtn-sm">Reorder +20</button>
-                </form>
-              <?php endif; ?>
-              <button type="button" class="abtn abtn-sm" data-modal-open="qty-<?= $p['id'] ?>">Update Qty</button>
-            </td>
-          </tr>
-        <?php endforeach; ?>
-      </table>
-    </div>
-  <?php endif; ?>
-
+  <p class="form-note" id="inv-empty" style="display:none;">No items match this filter.</p>
   <?php if (empty($allProducts)): ?><p class="form-note">No items yet — click "Add Item" to create your first one.</p><?php endif; ?>
 </div>
 
@@ -156,7 +180,7 @@ include __DIR__ . '/includes/admin-shell-open.php';
     <?php if (empty($categories)): ?>
       <p class="form-note">Create a category first (use "Manage Categories") before adding an item.</p>
     <?php else: ?>
-      <form method="POST" action="ajax/inventory-action.php">
+      <form method="POST" action="ajax/inventory-action.php" enctype="multipart/form-data">
         <input type="hidden" name="action" value="add_item">
         <input type="hidden" name="redirect" value="inventory.php">
         <div class="mfield"><label>Item Name</label><input type="text" name="name" required></div>
@@ -165,6 +189,8 @@ include __DIR__ . '/includes/admin-shell-open.php';
             <?php foreach ($categories as $cat): ?><option value="<?= $cat['id'] ?>"><?= htmlspecialchars($cat['name']) ?></option><?php endforeach; ?>
           </select>
         </div>
+        <div class="mfield"><label>Description (optional)</label><textarea name="description" rows="2"></textarea></div>
+        <div class="mfield"><label>Photo (optional)</label><?= img_drop_field('add-img') ?></div>
         <div class="mfield"><label>Price (RM)</label><input type="number" step="0.01" min="0" name="price" required></div>
         <div class="mfield"><label>Starting Stock</label><input type="number" min="0" name="stock" value="0" required></div>
         <div class="mfield"><label>Reorder Level</label><input type="number" min="0" name="reorder_level" value="5" required></div>
@@ -229,6 +255,36 @@ include __DIR__ . '/includes/admin-shell-open.php';
   </div>
 </div>
 
+<!-- Edit Item (shared modal, filled from the card's data-product) -->
+<div class="modal-overlay" id="modal-edit-item">
+  <div class="admin-modal">
+    <div class="modal-head"><h3>Edit Item</h3><button class="modal-close" data-modal-close><?= admin_icon('x', 16) ?></button></div>
+    <form method="POST" action="ajax/inventory-action.php" enctype="multipart/form-data" id="edit-item-form">
+      <input type="hidden" name="action" value="edit_item">
+      <input type="hidden" name="redirect" value="inventory.php">
+      <input type="hidden" name="product_id" id="edit-id">
+      <input type="hidden" name="remove_image" id="edit-remove-image" value="0">
+      <div class="mfield"><label>Photo</label><?= img_drop_field('edit-img') ?>
+        <button type="button" class="abtn abtn-sm abtn-danger" id="edit-remove-btn" style="margin-top:8px; display:none;">Remove photo</button>
+      </div>
+      <div class="mfield"><label>Item Name</label><input type="text" name="name" id="edit-name" required></div>
+      <div class="mfield"><label>Category</label>
+        <select name="category_id" id="edit-category" required>
+          <?php foreach ($categories as $cat): ?><option value="<?= $cat['id'] ?>"><?= htmlspecialchars($cat['name']) ?></option><?php endforeach; ?>
+        </select>
+      </div>
+      <div class="mfield"><label>Description</label><textarea name="description" id="edit-description" rows="3"></textarea></div>
+      <div class="mfield"><label>Price (RM)</label><input type="number" step="0.01" min="0" name="price" id="edit-price" required></div>
+      <div class="mfield"><label>Stock</label><input type="number" min="0" name="stock" id="edit-stock" required></div>
+      <div class="mfield"><label>Reorder Level</label><input type="number" min="0" name="reorder_level" id="edit-reorder" required></div>
+      <div class="modal-actions">
+        <button type="button" class="abtn" data-modal-close>Cancel</button>
+        <button type="submit" class="abtn abtn-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <!-- Per-product Update Quantity modals -->
 <?php foreach ($allProducts as $p): ?>
 <div class="modal-overlay" id="modal-qty-<?= $p['id'] ?>">
@@ -248,3 +304,67 @@ include __DIR__ . '/includes/admin-shell-open.php';
   </div>
 </div>
 <?php endforeach; ?>
+
+<script>
+(function () {
+  // ---------- Filters: search + category + availability (Apply / Reset) ----------
+  const cards = document.querySelectorAll('.inv-card'), groups = document.querySelectorAll('.inv-group');
+  const elQ = document.getElementById('inv-search'), elCat = document.getElementById('inv-cat'), elAv = document.getElementById('inv-avail');
+  function applyFilter() {
+    const q = elQ.value.trim().toLowerCase(), cat = elCat.value, av = elAv.value;
+    let shown = 0;
+    cards.forEach(c => {
+      const vis = (cat === 'all' || c.dataset.cat === cat) && (av === 'all' || c.dataset.status === av) && c.dataset.name.includes(q);
+      c.style.display = vis ? '' : 'none'; if (vis) shown++;
+    });
+    groups.forEach(g => { g.style.display = g.querySelector('.inv-card:not([style*="none"])') ? '' : 'none'; });
+    const empty = document.getElementById('inv-empty'); if (empty) empty.style.display = (shown || !cards.length) ? 'none' : '';
+  }
+  document.getElementById('inv-apply')?.addEventListener('click', applyFilter);
+  elQ?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applyFilter(); } });
+  document.getElementById('inv-reset')?.addEventListener('click', () => { elQ.value = ''; elCat.value = 'all'; elAv.value = 'all'; applyFilter(); });
+
+  // ---------- Image drop zones (preview) ----------
+  function bindZone(id, onChange) {
+    const input = document.getElementById(id), zone = document.getElementById(id + '-zone');
+    if (!input) return;
+    input.addEventListener('change', () => {
+      const f = input.files[0]; if (!f) return;
+      if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size > 3 * 1024 * 1024) {
+        alert('Please choose a JPG, PNG or WEBP image under 3 MB.'); input.value = ''; return;
+      }
+      setPreview(zone, URL.createObjectURL(f)); onChange && onChange(true);
+    });
+    ['dragenter', 'dragover'].forEach(t => input.addEventListener(t, () => zone.classList.add('over')));
+    ['dragleave', 'drop'].forEach(t => input.addEventListener(t, () => zone.classList.remove('over')));
+  }
+  function setPreview(zone, url) {
+    let img = zone.querySelector('img');
+    if (url) { if (!img) { img = document.createElement('img'); zone.prepend(img); } img.src = url; }
+    else if (img) img.remove();
+    zone.querySelector('.img-drop-hint').style.display = url ? 'none' : '';
+  }
+  bindZone('add-img');
+
+  // ---------- Edit modal ----------
+  const rmBtn = document.getElementById('edit-remove-btn'), rmFlag = document.getElementById('edit-remove-image');
+  bindZone('edit-img', () => { rmFlag.value = '0'; rmBtn.style.display = ''; });
+  rmBtn.addEventListener('click', () => {
+    rmFlag.value = '1'; document.getElementById('edit-img').value = '';
+    setPreview(document.getElementById('edit-img-zone'), null); rmBtn.style.display = 'none';
+  });
+  document.querySelectorAll('[data-modal-open="edit-item"]').forEach(btn => btn.addEventListener('click', () => {
+    const p = JSON.parse(btn.dataset.product);
+    document.getElementById('edit-id').value = p.id;
+    document.getElementById('edit-name').value = p.name;
+    document.getElementById('edit-category').value = p.category_id || '';
+    document.getElementById('edit-description').value = p.description || '';
+    document.getElementById('edit-price').value = p.price;
+    document.getElementById('edit-stock').value = p.stock;
+    document.getElementById('edit-reorder').value = p.reorder_level;
+    document.getElementById('edit-img').value = ''; rmFlag.value = '0';
+    setPreview(document.getElementById('edit-img-zone'), p.image);
+    rmBtn.style.display = p.image ? '' : 'none';
+  }));
+})();
+</script>

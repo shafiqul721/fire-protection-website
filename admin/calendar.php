@@ -43,9 +43,11 @@ include __DIR__ . '/includes/admin-shell-open.php';
 </div>
 
 <div class="cal-legend">
-  <span><i class="lg-urgent"></i> Red — Urgent task</span>
-  <span><i class="lg-medium"></i> Yellow — Normal task</span>
-  <span><i class="lg-low"></i> Green — Easy task</span>
+  <span class="cal-legend-title">Show priority:</span>
+  <button type="button" class="cal-cta active" data-cal-filter="all" onclick="calSetFilter('all')">All</button>
+  <button type="button" class="cal-cta cta-urgent" data-cal-filter="Urgent" onclick="calSetFilter('Urgent')"><i></i> High Priority</button>
+  <button type="button" class="cal-cta cta-medium" data-cal-filter="Medium" onclick="calSetFilter('Medium')"><i></i> Medium Priority</button>
+  <button type="button" class="cal-cta cta-low" data-cal-filter="Low" onclick="calSetFilter('Low')"><i></i> Low Priority</button>
 </div>
 
 <div id="cal-month-view"></div>
@@ -64,12 +66,17 @@ include __DIR__ . '/includes/admin-shell-open.php';
     <div class="modal-head"><h3 id="note-form-heading">Add Reminder</h3><button class="modal-close" data-modal-close><?= admin_icon('x', 16) ?></button></div>
     <div class="mfield"><label>Date</label><div class="value-box" id="note-form-date"></div></div>
     <div class="mfield"><label>Title</label><input type="text" id="note-form-title" placeholder="e.g. Call back Apex Logistics"></div>
-    <div class="mfield"><label>Task Label</label>
-      <select id="note-form-priority">
-        <option value="Urgent">🔴 Urgent task (red)</option>
-        <option value="Medium" selected>🟡 Normal task (yellow)</option>
-        <option value="Low">🟢 Easy task (green)</option>
+    <div class="mfield"><label>Priority</label>
+      <select id="note-form-priority" hidden>
+        <option value="Urgent">High</option>
+        <option value="Medium" selected>Medium</option>
+        <option value="Low">Low</option>
       </select>
+      <div class="cal-picker">
+        <button type="button" class="cal-cta cta-urgent" data-pick-label="Urgent"><i></i> High Priority</button>
+        <button type="button" class="cal-cta cta-medium" data-pick-label="Medium"><i></i> Medium Priority</button>
+        <button type="button" class="cal-cta cta-low" data-pick-label="Low"><i></i> Low Priority</button>
+      </div>
     </div>
     <div class="mfield"><label>Description</label><textarea id="note-form-description" rows="3" placeholder="Optional details..."></textarea></div>
     <div class="modal-actions">
