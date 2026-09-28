@@ -1,0 +1,222 @@
+<?php
+require_once __DIR__ . '/includes/auth.php';
+require_login();
+require_once __DIR__ . '/config/app.php';
+
+$user = current_user();
+$orderId = (int)($_GET['id'] ?? 0);
+
+$stmt = $pdo->prepare('SELECT * FROM orders WHERE id = ? AND user_id = ? LIMIT 1');
+$stmt->execute([$orderId, $user['id']]);
+$order = $stmt->fetch();
+
+if (!$order) {
+    header('Location: home.php');
+    exit;
+}
+
+$itemsStmt = $pdo->prepare(
+    'SELECT oi.quantity, oi.price, p.name, p.image
+     FROM order_items oi
+     JOIN products p ON p.id = oi.product_id
+     WHERE oi.order_id = ?'
+);
+$itemsStmt->execute([$orderId]);
+$items = $itemsStmt->fetchAll();
+
+$feedbackStmt = $pdo->prepare('SELECT * FROM order_feedback WHERE order_id = ? LIMIT 1');
+$feedbackStmt->execute([$orderId]);
+$feedback = $feedbackStmt->fetch();
+
+$isNew = isset($_GET['new']);
+$flashSuccess = flash_get('order_success');
+$flashError = flash_get('order_error');
+
+// Delivery status steps, in order.
+$steps = ['processing' => 'Processing', 'shipped' => 'Shipped', 'out_for_delivery' => 'Out for Delivery', 'delivered' => 'Delivered'];
+$stepKeys = array_keys($steps);
+$currentStepIndex = array_search($order['delivery_status'], $stepKeys, true);
+if ($currentStepIndex === false) $currentStepIndex = 0;
+
+$isCancelled = in_array($order['status'], ['cancelled', 'refunded'], true);
+// Business rule: can only self-cancel while still processing or shipped (not yet out for delivery).
+$canCancel = $order['status'] === 'paid' && in_array($order['delivery_status'], ['processing', 'shipped'], true);
+$canLeaveFeedback = $order['status'] === 'paid' && $order['delivery_status'] === 'delivered' && !$feedback;
+
+// Refund progress labels — shown alongside the order status once a cancellation has been requested.
+$refundLabels = ['processing' => 'Refund Processing', 'completed' => 'Refund Completed'];
+$hasRefund = !empty($order['refund_status']) && $order['refund_status'] !== 'none';
+
+$nav_mode = 'full';
+$page_title = 'Order #' . $order['id'];
+include __DIR__ . '/includes/head.php';
+include __DIR__ . '/includes/header.php';
+?>
+
+<div class="breadcrumb-bar no-print">
+  <div class="container">
+    <h1>Order #<?= $order['id'] ?></h1>
+    <div class="breadcrumb"><a href="home.php">Home</a><span class="sep">/</span><a href="sale.php">Shop</a><span class="sep">/</span>Order #<?= $order['id'] ?></div>
+  </div>
+</div>
+
+<section class="section" id="invoice-section">
+
+  <div class="container" style="max-width:820px;">
+
+    <?php if ($isNew): ?>
+      <div class="alert alert-success no-print">🎉 Payment successful! Your order has been placed.</div>
+    <?php endif; ?>
+    <?php if ($flashSuccess): ?><div class="alert alert-success no-print"><?= htmlspecialchars($flashSuccess) ?></div><?php endif; ?>
+    <?php if ($flashError): ?><div class="alert alert-error no-print"><?= htmlspecialchars($flashError) ?></div><?php endif; ?>
+
+    <!-- Invoice header (shown on screen and print) -->
+    <div class="invoice-head">
+      <div>
+        <h2 style="margin-bottom:2px;"><?= htmlspecialchars(SITE_NAME) ?></h2>
+        <p class="section-sub" style="margin:0;"><?= htmlspecialchars(SITE_ADDRESS) ?><br>
+          <?= htmlspecialchars(SITE_PHONE) ?> · <?= htmlspecialchars(SITE_EMAIL) ?></p>
+      </div>
+      <div class="invoice-meta">
+        <div><strong>Invoice / Order #</strong><?= $order['id'] ?></div>
+        <div><strong>Date</strong><?= date('d M Y, h:i A', strtotime($order['created_at'])) ?></div>
+        <div><strong>Billed To</strong><?= htmlspecialchars($user['name']) ?> (<?= htmlspecialchars($user['email']) ?>)</div>
+        <div><strong>Status</strong>
+          <span class="status-pill status-<?= htmlspecialchars($order['status']) ?>"><?= ucfirst($order['status']) ?></span>
+          <?php if ($hasRefund): ?>
+            <span class="status-pill status-refund-<?= htmlspecialchars($order['refund_status']) ?>" style="margin-left:6px;">
+              <?= htmlspecialchars($refundLabels[$order['refund_status']] ?? ucfirst($order['refund_status'])) ?>
+            </span>
+          <?php endif; ?>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. Delivery status tracker -->
+    <div class="form-card no-print" style="margin-top:28px;">
+      <h3 style="font-size:16px; margin-bottom:20px;">Delivery Status</h3>
+      <?php if ($isCancelled): ?>
+        <p class="section-sub" style="margin:0;">
+          This order was <?= htmlspecialchars($order['status']) ?><?= $order['cancel_reason'] ? ' — "' . htmlspecialchars($order['cancel_reason']) . '"' : '' ?>. Delivery tracking no longer applies.
+          <?php if ($order['refund_status'] === 'processing'): ?>
+            Your refund of RM <?= number_format($order['total'], 2) ?> is currently being processed and should reach your original payment method within 5–10 business days.
+          <?php elseif ($order['refund_status'] === 'completed'): ?>
+            Your refund of RM <?= number_format($order['total'], 2) ?> has been completed.
+          <?php endif; ?>
+        </p>
+      <?php else: ?>
+        <div class="status-tracker">
+          <?php foreach ($steps as $key => $label): $i = array_search($key, $stepKeys, true); ?>
+            <div class="status-step <?= $i < $currentStepIndex ? 'done' : ($i === $currentStepIndex ? 'current' : '') ?>">
+              <div class="status-dot"><?= $i < $currentStepIndex ? '✓' : ($i + 1) ?></div>
+              <div class="status-label"><?= htmlspecialchars($label) ?></div>
+            </div>
+          <?php endforeach; ?>
+        </div>
+      <?php endif; ?>
+    </div>
+
+    <!-- Order items -->
+    <div class="form-card" style="margin-top:20px;">
+      <h3 style="font-size:16px; margin-bottom:16px;">Items</h3>
+      <table class="invoice-table">
+        <thead>
+          <tr><th>Item</th><th>Qty</th><th>Price</th><th>Line Total</th></tr>
+        </thead>
+        <tbody>
+          <?php foreach ($items as $item): ?>
+            <tr>
+              <td>
+                <div class="invoice-item">
+                  <img class="no-print" src="assets/images/products/<?= htmlspecialchars($item['image']) ?>" alt="<?= htmlspecialchars($item['name']) ?>">
+                  <span><?= htmlspecialchars($item['name']) ?></span>
+                </div>
+              </td>
+              <td><?= (int)$item['quantity'] ?></td>
+              <td>RM <?= number_format($item['price'], 2) ?></td>
+              <td>RM <?= number_format($item['price'] * $item['quantity'], 2) ?></td>
+            </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+      <div class="cart-totals" style="margin-top:16px;">
+        <div><span>Subtotal</span><span>RM <?= number_format($order['subtotal'], 2) ?></span></div>
+        <div><span>Delivery Fee</span><span>RM <?= number_format($order['delivery_fee'], 2) ?></span></div>
+        <div><span>Service Tax (SST)</span><span>RM <?= number_format($order['tax'], 2) ?></span></div>
+        <div class="grand"><span>Total</span><span>RM <?= number_format($order['total'], 2) ?></span></div>
+      </div>
+    </div>
+
+    <!-- 2 & 3. Actions: cancel & refund / print invoice -->
+    <div class="order-actions no-print">
+      <button type="button" class="btn btn-outline" onclick="window.print()">🖨️ Print Invoice</button>
+      <?php if ($canCancel): ?>
+        <button type="button" class="btn btn-outline" id="cancelOrderBtn" style="border-color:var(--color-red); color:var(--color-red);">✕ Cancel Order &amp; Refund</button>
+      <?php endif; ?>
+      <a href="sale.php" class="btn btn-primary">Continue Shopping</a>
+    </div>
+
+    <!-- Cancel & refund form (hidden until "Cancel Order" is clicked) -->
+    <?php if ($canCancel): ?>
+      <div class="form-card no-print" id="cancelForm" style="display:none; margin-top:16px;">
+        <h3 style="font-size:16px; margin-bottom:6px;">Cancel this order?</h3>
+        <p class="section-sub" style="margin-bottom:16px;">This will initiate a refund of RM <?= number_format($order['total'], 2) ?> back to your original payment method via Stripe. Refunds typically take 5–10 business days to appear. This cannot be undone.</p>
+        <form method="POST" action="order-cancel.php">
+          <input type="hidden" name="order_id" value="<?= $order['id'] ?>">
+          <div class="field">
+            <label>Reason for cancellation <span style="font-weight:400; color:var(--color-text-muted);">(optional)</span></label>
+            <textarea name="reason" rows="3" placeholder="e.g. Ordered by mistake, no longer needed..."></textarea>
+          </div>
+          <div style="display:flex; gap:12px;">
+            <button type="submit" class="btn btn-primary" style="background:var(--color-red);">Confirm Cancel &amp; Refund</button>
+            <button type="button" class="btn btn-outline" id="cancelFormClose">Never mind</button>
+          </div>
+        </form>
+      </div>
+    <?php endif; ?>
+
+    <!-- 4. Customer feedback -->
+    <?php if ($canLeaveFeedback): ?>
+      <div class="form-card no-print" style="margin-top:20px;">
+        <h3 style="font-size:16px; margin-bottom:6px;">How was your order?</h3>
+        <p class="section-sub" style="margin-bottom:16px;">Your order has been delivered — let us know how we did.</p>
+        <form method="POST" action="order-feedback.php">
+          <input type="hidden" name="order_id" value="<?= $order['id'] ?>">
+          <div class="star-rating" id="starRating">
+            <?php for ($i = 5; $i >= 1; $i--): ?>
+              <input type="radio" name="rating" id="star<?= $i ?>" value="<?= $i ?>" <?= $i === 5 ? 'required' : '' ?>>
+              <label for="star<?= $i ?>" title="<?= $i ?> star<?= $i > 1 ? 's' : '' ?>">★</label>
+            <?php endfor; ?>
+          </div>
+          <div class="field" style="margin-top:14px;">
+            <label>Comments <span style="font-weight:400; color:var(--color-text-muted);">(optional)</span></label>
+            <textarea name="comment" rows="3" placeholder="Tell us about your experience..."></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary">Submit Feedback</button>
+        </form>
+      </div>
+    <?php elseif ($feedback): ?>
+      <div class="form-card no-print" style="margin-top:20px;">
+        <h3 style="font-size:16px; margin-bottom:10px;">Your Feedback</h3>
+        <div class="star-rating-display">
+          <?php for ($i = 1; $i <= 5; $i++): ?><span class="<?= $i <= $feedback['rating'] ? 'filled' : '' ?>">★</span><?php endfor; ?>
+        </div>
+        <?php if ($feedback['comment']): ?><p style="margin-top:10px;"><?= nl2br(htmlspecialchars($feedback['comment'])) ?></p><?php endif; ?>
+        <p class="form-note">Submitted <?= date('d M Y', strtotime($feedback['created_at'])) ?> — thank you!</p>
+      </div>
+    <?php endif; ?>
+
+  </div>
+</section>
+
+<?php include __DIR__ . '/includes/footer.php'; ?>
+<script src="assets/js/main.js"></script>
+<script>
+  const cancelBtn = document.getElementById('cancelOrderBtn');
+  const cancelForm = document.getElementById('cancelForm');
+  const cancelClose = document.getElementById('cancelFormClose');
+  cancelBtn?.addEventListener('click', () => { cancelForm.style.display = 'block'; cancelForm.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+  cancelClose?.addEventListener('click', () => { cancelForm.style.display = 'none'; });
+</script>
+</body>
+</html>
