@@ -17,6 +17,8 @@ $staff = $pdo->query("
 ")->fetchAll();
 
 $applications = $pdo->query("SELECT id, name, job_position FROM job_applications ORDER BY created_at DESC LIMIT 20")->fetchAll();
+$me = current_admin();
+$isAdmin = $me['role'] === 'admin';
 
 include __DIR__ . '/includes/admin-head.php';
 include __DIR__ . '/includes/admin-shell-open.php';
@@ -47,7 +49,17 @@ include __DIR__ . '/includes/admin-shell-open.php';
         <td><?= (int)$s['active_tasks'] ?> Active Task<?= $s['active_tasks'] == 1 ? '' : 's' ?></td>
         <td><?= $s['current_task'] ? htmlspecialchars($s['current_task']) : '-- Available --' ?></td>
         <td><span class="status-pill <?= $hasTask ? 'status-confirmed' : 'status-pending' ?>"><?= $hasTask ? 'Assigned' : 'Available' ?></span></td>
-        <td><button class="abtn abtn-sm" data-modal-open="assign-<?= $s['id'] ?>"><?= $hasTask ? 'Manage' : 'Assign' ?></button></td>
+        <td style="display:flex; gap:6px;">
+          <button class="abtn abtn-sm" data-modal-open="assign-<?= $s['id'] ?>"><?= $hasTask ? 'Manage' : 'Assign' ?></button>
+          <?php if ($isAdmin && (int)$s['id'] !== (int)$me['id']): ?>
+            <form method="POST" action="ajax/staff-action.php" onsubmit="return confirm('Remove <?= htmlspecialchars(addslashes($s['name'])) ?>\'s account? This cannot be undone.');" style="display:inline;">
+              <input type="hidden" name="action" value="remove_staff">
+              <input type="hidden" name="staff_id" value="<?= $s['id'] ?>">
+              <input type="hidden" name="redirect" value="staff.php">
+              <button type="submit" class="abtn abtn-sm abtn-danger">Remove</button>
+            </form>
+          <?php endif; ?>
+        </td>
       </tr>
     <?php endforeach; ?>
   </table>
