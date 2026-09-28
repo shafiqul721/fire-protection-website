@@ -1,8 +1,8 @@
 // Interactive 3D fire extinguisher — built from primitive geometries (no external model files).
 // Drag to rotate, auto-rotates when idle. Requires THREE + OrbitControls to be loaded first.
 (function () {
-  const mount = document.getElementById('extinguisher-canvas');
-  if (!mount || typeof THREE === 'undefined') return;
+  const mount = document.getElementById("extinguisher-canvas");
+  if (!mount || typeof THREE === "undefined") return;
 
   const width = mount.clientWidth;
   const height = mount.clientHeight;
@@ -29,34 +29,65 @@
 
   const group = new THREE.Group();
 
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xc0152c, metalness: 0.35, roughness: 0.35 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1c1b1f, metalness: 0.5, roughness: 0.4 });
-  const metalMat = new THREE.MeshStandardMaterial({ color: 0xd8d8d8, metalness: 0.8, roughness: 0.25 });
-  const labelMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.1, roughness: 0.6 });
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: 0xc0152c,
+    metalness: 0.35,
+    roughness: 0.35,
+  });
+  const darkMat = new THREE.MeshStandardMaterial({
+    color: 0x1c1b1f,
+    metalness: 0.5,
+    roughness: 0.4,
+  });
+  const metalMat = new THREE.MeshStandardMaterial({
+    color: 0xd8d8d8,
+    metalness: 0.8,
+    roughness: 0.25,
+  });
+  const labelMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    metalness: 0.1,
+    roughness: 0.6,
+  });
 
   // Main cylinder body
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.05, 3.2, 32), bodyMat);
+  const body = new THREE.Mesh(
+    new THREE.CylinderGeometry(1, 1.05, 3.2, 32),
+    bodyMat,
+  );
   body.position.y = 0;
   group.add(body);
 
   // Rounded bottom cap
-  const bottomCap = new THREE.Mesh(new THREE.SphereGeometry(1.05, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), bodyMat);
+  const bottomCap = new THREE.Mesh(
+    new THREE.SphereGeometry(1.05, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+    bodyMat,
+  );
   bottomCap.rotation.x = Math.PI;
   bottomCap.position.y = -1.6;
   group.add(bottomCap);
 
   // Shoulder taper (top narrowing)
-  const shoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1, 0.6, 32), bodyMat);
+  const shoulder = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.55, 1, 0.6, 32),
+    bodyMat,
+  );
   shoulder.position.y = 1.9;
   group.add(shoulder);
 
   // Label band
-  const label = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.06, 0.9, 32), labelMat);
+  const label = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.06, 1.06, 0.9, 32),
+    labelMat,
+  );
   label.position.y = 0.2;
   group.add(label);
 
   // Neck
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.5, 20), metalMat);
+  const neck = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.28, 0.28, 0.5, 20),
+    metalMat,
+  );
   neck.position.y = 2.45;
   group.add(neck);
 
@@ -66,7 +97,10 @@
   group.add(valve);
 
   // Carry handle (torus arch)
-  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.07, 12, 24, Math.PI), darkMat);
+  const handle = new THREE.Mesh(
+    new THREE.TorusGeometry(0.42, 0.07, 12, 24, Math.PI),
+    darkMat,
+  );
   handle.rotation.z = Math.PI;
   handle.position.set(0, 3.15, 0);
   group.add(handle);
@@ -89,13 +123,19 @@
   group.add(hose);
 
   // Nozzle
-  const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.14, 0.5, 12), metalMat);
+  const nozzle = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.07, 0.14, 0.5, 12),
+    metalMat,
+  );
   nozzle.position.set(0.5, 0.45, 0.9);
   nozzle.rotation.x = 1.0;
   group.add(nozzle);
 
   // Pressure gauge
-  const gauge = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 16), metalMat);
+  const gauge = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16, 0.16, 0.08, 16),
+    metalMat,
+  );
   gauge.rotation.x = Math.PI / 2;
   gauge.position.set(0, 2.75, -0.35);
   group.add(gauge);
@@ -107,14 +147,18 @@
   // Ground shadow-ish disc (soft, no real shadow map needed)
   const disc = new THREE.Mesh(
     new THREE.CircleGeometry(1.6, 40),
-    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.08 })
+    new THREE.MeshBasicMaterial({
+      color: 0x000000,
+      transparent: true,
+      opacity: 0.08,
+    }),
   );
   disc.rotation.x = -Math.PI / 2;
   disc.position.y = -1.95;
   scene.add(disc);
 
   let controls;
-  if (typeof THREE.OrbitControls !== 'undefined') {
+  if (typeof THREE.OrbitControls !== "undefined") {
     controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
@@ -131,9 +175,11 @@
     if (!controls) return;
     controls.autoRotate = false;
     clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => { controls.autoRotate = true; }, 2500);
+    idleTimer = setTimeout(() => {
+      controls.autoRotate = true;
+    }, 2500);
   }
-  renderer.domElement.addEventListener('pointerdown', pauseAutoRotate);
+  renderer.domElement.addEventListener("pointerdown", pauseAutoRotate);
 
   function animate() {
     requestAnimationFrame(animate);
@@ -143,8 +189,9 @@
   }
   animate();
 
-  window.addEventListener('resize', () => {
-    const w = mount.clientWidth, h = mount.clientHeight;
+  window.addEventListener("resize", () => {
+    const w = mount.clientWidth,
+      h = mount.clientHeight;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);

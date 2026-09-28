@@ -147,3 +147,37 @@ CREATE TABLE job_applications (
     cv_filename VARCHAR(255) NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
+
+---------------------------------------------------------
+--Update existing products to add a category column and set appropriate categories based on product names
+---------------------------------------------------------
+ALTER TABLE products
+  ADD COLUMN category VARCHAR(100) NOT NULL DEFAULT 'General' AFTER image;
+
+UPDATE products SET category = 'Fire Extinguishers'
+  WHERE name LIKE '%Extinguisher%';
+UPDATE products SET category = 'Emergency Lighting & Signage'
+  WHERE name LIKE '%Exit Sign%' OR name LIKE '%Emergency%Light%';
+UPDATE products SET category = 'Dry Riser Systems'
+  WHERE name LIKE '%Dry Riser%';
+UPDATE products SET category = 'Suppression Systems'
+  WHERE name LIKE '%FM-200%';
+
+-- 1. Missing table (the current error)
+CREATE TABLE IF NOT EXISTS order_feedback (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    order_id INT NOT NULL UNIQUE,
+    rating TINYINT NOT NULL,
+    comment TEXT DEFAULT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- 2. Columns the order pages also need on `orders`
+ALTER TABLE orders
+  MODIFY COLUMN status ENUM('pending','paid','failed','cancelled','refunded') NOT NULL DEFAULT 'pending',
+  ADD COLUMN IF NOT EXISTS delivery_status ENUM('processing','shipped','out_for_delivery','delivered') NOT NULL DEFAULT 'processing',
+  ADD COLUMN IF NOT EXISTS refund_status ENUM('none','processing','completed') NOT NULL DEFAULT 'none',
+  ADD COLUMN IF NOT EXISTS cancel_reason VARCHAR(255) DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS stripe_session_id VARCHAR(255) DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS stripe_payment_intent_id VARCHAR(255) DEFAULT NULL;
