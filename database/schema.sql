@@ -76,20 +76,24 @@ CREATE TABLE products (
     description TEXT DEFAULT NULL,
     price DECIMAL(10,2) NOT NULL,
     image VARCHAR(255) DEFAULT NULL,
+    category VARCHAR(100) NOT NULL DEFAULT 'General',
     stock INT NOT NULL DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
-INSERT INTO products (name, description, price, image, stock) VALUES
-('ABC Dry Powder Fire Extinguisher (2kg)', 'Portable dry powder extinguisher suitable for Class A, B & C fires.', 89.00, 'product-extinguisher.jpg', 50),
-('CO2 Fire Extinguisher (4.5kg)', 'Clean-agent CO2 extinguisher, ideal for electrical fires.', 149.00, 'product-co2.jpg', 30),
-('Emergency Exit Sign (LED, Battery Backup)', 'Battery-backed illuminated exit sign for power-outage guidance.', 65.00, 'product-exitsign.jpg', 40),
-('Emergency Directional Light', 'Battery-backed emergency lamp for evacuation routes.', 55.00, 'product-emergencylight.jpg', 40),
-('Dry Riser Inlet Breeching (4-way)', 'External breeching inlet for dry riser fire-fighting mains.', 620.00, 'product-dryriser.jpg', 10),
-('FM-200 Cylinder Set (Small Room)', 'Clean-agent gaseous suppression hardware for server/enclosure rooms.', 3200.00, 'product-fm200.jpg', 5);
+INSERT INTO products (name, description, price, image, category, stock) VALUES
+('ABC Dry Powder Fire Extinguisher (2kg)', 'Portable dry powder extinguisher suitable for Class A, B & C fires.', 89.00, 'product-extinguisher.jpg', 'Fire Extinguishers', 50),
+('CO2 Fire Extinguisher (4.5kg)', 'Clean-agent CO2 extinguisher, ideal for electrical fires.', 149.00, 'product-co2.jpg', 'Fire Extinguishers', 30),
+('Emergency Exit Sign (LED, Battery Backup)', 'Battery-backed illuminated exit sign for power-outage guidance.', 65.00, 'product-exitsign.jpg', 'Emergency Lighting & Signage', 40),
+('Emergency Directional Light', 'Battery-backed emergency lamp for evacuation routes.', 55.00, 'product-emergencylight.jpg', 'Emergency Lighting & Signage', 40),
+('Dry Riser Inlet Breeching (4-way)', 'External breeching inlet for dry riser fire-fighting mains.', 620.00, 'product-dryriser.jpg', 'Dry Riser Systems', 10),
+('FM-200 Cylinder Set (Small Room)', 'Clean-agent gaseous suppression hardware for server/enclosure rooms.', 3200.00, 'product-fm200.jpg', 'Suppression Systems', 5);
 
 -- ---------------------------------------------------------
 -- Orders / Cart checkout (Stripe)
+-- refund_status tracks the refund itself separately from the order's
+-- status: a cancelled order's refund may still be "processing" for
+-- several business days before it's actually "completed".
 -- ---------------------------------------------------------
 CREATE TABLE orders (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -98,8 +102,12 @@ CREATE TABLE orders (
     delivery_fee DECIMAL(10,2) NOT NULL DEFAULT 0,
     tax DECIMAL(10,2) NOT NULL DEFAULT 0,
     total DECIMAL(10,2) NOT NULL,
-    status ENUM('pending','paid','failed','cancelled') NOT NULL DEFAULT 'pending',
+    status ENUM('pending','paid','failed','cancelled','refunded') NOT NULL DEFAULT 'pending',
+    delivery_status ENUM('processing','shipped','out_for_delivery','delivered') NOT NULL DEFAULT 'processing',
+    refund_status ENUM('none','processing','completed') NOT NULL DEFAULT 'none',
     stripe_session_id VARCHAR(255) DEFAULT NULL,
+    stripe_payment_intent_id VARCHAR(255) DEFAULT NULL,
+    cancel_reason VARCHAR(255) DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
@@ -112,6 +120,18 @@ CREATE TABLE order_items (
     price DECIMAL(10,2) NOT NULL,
     FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
     FOREIGN KEY (product_id) REFERENCES products(id)
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------
+-- Customer feedback on a completed (delivered) order
+-- ---------------------------------------------------------
+CREATE TABLE order_feedback (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    order_id INT NOT NULL UNIQUE,
+    rating TINYINT NOT NULL,
+    comment TEXT DEFAULT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------

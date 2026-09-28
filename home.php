@@ -21,7 +21,7 @@ include __DIR__ . '/includes/header.php';
 
 <!-- ===================== HERO ===================== -->
 <section class="hero" id="home">
-  <div class="hero-slide active" style="background-color:#20191c;">
+  <div class="hero-slide active" style="background-image:url('assets/images/home-hero-1.jpg');">
     <div class="container hero-content">
       <span class="eyebrow">Welcome back, <?= htmlspecialchars(explode(' ', current_user()['name'])[0]) ?></span>
       <h1>Total Commitment in Building Industry</h1>
@@ -29,6 +29,16 @@ include __DIR__ . '/includes/header.php';
       <div class="hero-actions">
         <a href="product.php" class="btn btn-primary">Explore Services</a>
         <a href="sale.php" class="btn btn-outline-white">Shop Equipment</a>
+      </div>
+    </div>
+  </div>
+  <div class="hero-slide" style="background-image:url('assets/images/home-hero-2.jpg');">
+    <div class="container hero-content">
+      <span class="eyebrow">Certified &amp; Compliant</span>
+      <h1>Trusted Fire Protection Partner</h1>
+      <p>From installation to maintenance, we keep your building's fire systems inspection-ready year-round.</p>
+      <div class="hero-actions">
+        <a href="product.php" class="btn btn-primary">View Services</a>
       </div>
     </div>
   </div>
@@ -51,7 +61,7 @@ include __DIR__ . '/includes/header.php';
         <h3 style="margin-top:32px;">Company Quality Policy</h3>
         <p class="section-sub">We are committed to delivering safe, compliant and reliable fire protection systems through continuous training, certified engineering practice, and rigorous quality control at every project stage.</p>
       </div>
-      <div class="img-placeholder" style="height:380px;">COMPANY IMAGE</div>
+      <img src="assets/images/company.jpg" alt="Company" style="width:100%; height:380px; object-fit:cover; border-radius:12px;">
     </div>
   </div>
 </section>
@@ -86,7 +96,7 @@ include __DIR__ . '/includes/header.php';
           <li><?= htmlspecialchars($s) ?></li>
         <?php endforeach; ?>
       </ul>
-      <div class="img-placeholder" style="height:260px;">FACILITY / PUMP ROOM IMAGE</div>
+      <img src="assets/images/facility.jpg" alt="Facility / Pump Room" style="width:100%; height:260px; object-fit:cover; border-radius:12px;">
     </div>
   </div>
 </section>

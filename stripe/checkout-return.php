@@ -17,10 +17,15 @@ $response = curl_exec($ch);
 $session = json_decode($response, true);
 
 if (!empty($session['payment_status']) && $session['payment_status'] === 'paid') {
-    $stmt = $pdo->prepare('UPDATE orders SET status = "paid" WHERE stripe_session_id = ? AND user_id = ?');
-    $stmt->execute([$sessionId, current_user()['id']]);
+    $stmt = $pdo->prepare('UPDATE orders SET status = "paid", stripe_payment_intent_id = ? WHERE stripe_session_id = ? AND user_id = ?');
+    $stmt->execute([$session['payment_intent'] ?? null, $sessionId, current_user()['id']]);
+
+    $orderStmt = $pdo->prepare('SELECT id FROM orders WHERE stripe_session_id = ? AND user_id = ?');
+    $orderStmt->execute([$sessionId, current_user()['id']]);
+    $order = $orderStmt->fetch();
+
     cart_clear();
-    header('Location: ../success.php?type=order');
+    header('Location: ../order.php?id=' . ($order['id'] ?? '') . '&new=1');
     exit;
 }
 

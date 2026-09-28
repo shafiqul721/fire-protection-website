@@ -6,11 +6,6 @@
         <span><?= htmlspecialchars(SITE_NAME) ?></span>
       </a>
       <p>Total commitment in building industry — complete fire protection & safety engineering, installation, maintenance and equipment supply.</p>
-      <div class="footer-social">
-        <a href="#" title="Facebook">f</a>
-        <a href="#" title="LinkedIn">in</a>
-        <a href="#" title="Instagram">◎</a>
-      </div>
     </div>
 
     <div class="footer-services">
@@ -34,7 +29,7 @@
     <div class="footer-location">
       <h4>Location</h4>
       <div class="footer-map">
-        <iframe src="<?= htmlspecialchars(MAP_EMBED_URL) ?>" width="100%" height="120" style="border:0;" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade" title="Location map"></iframe>
+        <iframe src="<?= htmlspecialchars(MAP_EMBED_URL) ?>" width="100%" height="260" style="border:0;" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade" title="Location map"></iframe>
       </div>
       <p><?= htmlspecialchars(SITE_ADDRESS) ?></p>
     </div>

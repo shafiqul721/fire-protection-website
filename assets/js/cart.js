@@ -1,12 +1,19 @@
 (function () {
-  const cartItemsWrap = document.getElementById('cartItems');
-  const payBtn = document.getElementById('payBtn');
+  const cartItemsWrap = document.getElementById("cartItems");
+  const payBtn = document.getElementById("payBtn");
   if (!cartItemsWrap) return;
 
   async function cartAction(action, productId, qty) {
-    const body = new URLSearchParams({ action, product_id: productId, qty: qty ?? 1 });
-    const res = await fetch('ajax/cart-action.php', { method: 'POST', body });
-    if (!res.ok) { alert('Please log in again.'); return null; }
+    const body = new URLSearchParams({
+      action,
+      product_id: productId,
+      qty: qty ?? 1,
+    });
+    const res = await fetch("ajax/cart-action.php", { method: "POST", body });
+    if (!res.ok) {
+      alert("Please log in again.");
+      return null;
+    }
     return res.json();
   }
 
@@ -14,9 +21,11 @@
     if (!summary.items.length) {
       cartItemsWrap.innerHTML = '<p class="cart-empty">Your cart is empty.</p>';
     } else {
-      cartItemsWrap.innerHTML = summary.items.map((item) => `
+      cartItemsWrap.innerHTML = summary.items
+        .map(
+          (item) => `
         <div class="cart-item" data-id="${item.id}">
-          <div class="img-placeholder thumb" style="font-size:8px;">IMG</div>
+          <div class="thumb"><img src="assets/images/products/${item.image}" alt="${escapeHtml(item.name)}"></div>
           <div class="info">
             <div class="name">${escapeHtml(item.name)}</div>
             <div class="qty-controls">
@@ -27,45 +36,52 @@
           </div>
           <div class="line-price">RM <span class="js-line-total">${item.line_total.toFixed(2)}</span></div>
         </div>
-      `).join('');
+      `,
+        )
+        .join("");
     }
-    document.getElementById('sumDelivery').textContent = summary.delivery.toFixed(2);
-    document.getElementById('sumTax').textContent = summary.tax.toFixed(2);
-    document.getElementById('sumTotal').textContent = summary.total.toFixed(2);
+    document.getElementById("sumDelivery").textContent =
+      summary.delivery.toFixed(2);
+    document.getElementById("sumTax").textContent = summary.tax.toFixed(2);
+    document.getElementById("sumTotal").textContent = summary.total.toFixed(2);
     if (payBtn) payBtn.disabled = summary.items.length === 0;
 
-    const badge = document.querySelector('.cart-count');
+    const badge = document.querySelector(".cart-count");
     if (badge) {
-      if (summary.count > 0) { badge.textContent = summary.count; badge.style.display = 'flex'; }
-      else { badge.style.display = 'none'; }
+      if (summary.count > 0) {
+        badge.textContent = summary.count;
+        badge.style.display = "flex";
+      } else {
+        badge.style.display = "none";
+      }
     }
   }
 
   function escapeHtml(str) {
-    const div = document.createElement('div');
+    const div = document.createElement("div");
     div.textContent = str;
     return div.innerHTML;
   }
 
-  document.querySelectorAll('.js-add-cart').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const summary = await cartAction('add', btn.dataset.id, 1);
+  document.querySelectorAll(".js-add-cart").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const summary = await cartAction("add", btn.dataset.id, 1);
       if (summary) render(summary);
     });
   });
 
-  cartItemsWrap.addEventListener('click', async (e) => {
-    const row = e.target.closest('.cart-item');
+  cartItemsWrap.addEventListener("click", async (e) => {
+    const row = e.target.closest(".cart-item");
     if (!row) return;
     const id = row.dataset.id;
-    const qtyEl = row.querySelector('.js-qty');
+    const qtyEl = row.querySelector(".js-qty");
     let qty = parseInt(qtyEl.textContent, 10);
 
-    if (e.target.classList.contains('js-qty-up')) qty += 1;
-    else if (e.target.classList.contains('js-qty-down')) qty -= 1;
+    if (e.target.classList.contains("js-qty-up")) qty += 1;
+    else if (e.target.classList.contains("js-qty-down")) qty -= 1;
     else return;
 
-    const summary = await cartAction('update', id, qty);
+    const summary = await cartAction("update", id, qty);
     if (summary) render(summary);
   });
 })();

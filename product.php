@@ -10,12 +10,13 @@ $categories = [
   'installation' => [
     'label' => 'Project Engineering & Installation',
     'intro' => 'Custom mechanical and electrical (M&E) design, layout integration, wiring, piping, and full turn-key setup to meet local and international authority standards (e.g., Bomba / NFPA).',
+    'img' => 'assets/images/services/installation.jpg',
     'items' => [
-      ['Conventional & Addressable Fire Alarm System', 'Detects smoke, heat, or fire and signals the master panel. Conventional systems pinpoint general zones, while addressable systems identify the exact detector or location triggered.'],
-      ['Fireman Intercom System', 'A dedicated, emergency two-way voice communication network enabling fire officers and command centers to coordinate rescue and suppression operations in large buildings.'],
-      ['Public Annunciation & Evacuation System', 'Integrated public address system used to broadcast emergency voice messages and automated evacuation tones across specific zones during a fire event.'],
-      ['Deluge System', 'An open-nozzle suppression system that discharges large volumes of water simultaneously across an entire area upon fire detection, used in high-hazard environments.'],
-      ['UV/IR Detection and AFFF Foam System', 'Combines Ultra-Violet/Infra-Red flame sensors with Aqueous Film Forming Foam (AFFF) to rapidly detect and extinguish liquid fuel/chemical fires.'],
+      ['Conventional & Addressable Fire Alarm System', 'Detects smoke, heat, or fire and signals the master panel. Conventional systems pinpoint general zones, while addressable systems identify the exact detector or location triggered.', 'assets/images/products/installation-1.jpg'],
+      ['Fireman Intercom System', 'A dedicated, emergency two-way voice communication network enabling fire officers and command centers to coordinate rescue and suppression operations in large buildings.', 'assets/images/products/installation-2.jpg'],
+      ['Public Annunciation & Evacuation System', 'Integrated public address system used to broadcast emergency voice messages and automated evacuation tones across specific zones during a fire event.', 'assets/images/products/installation-3.jpg'],
+      ['Deluge System', 'An open-nozzle suppression system that discharges large volumes of water simultaneously across an entire area upon fire detection, used in high-hazard environments.', 'assets/images/products/installation-4.jpg'],
+      ['UV/IR Detection and AFFF Foam System', 'Combines Ultra-Violet/Infra-Red flame sensors with Aqueous Film Forming Foam (AFFF) to rapidly detect and extinguish liquid fuel/chemical fires.', 'assets/images/products/installation-5.jpg'],
     ],
     'cta_label' => 'Make an Appointment',
     'cta_link' => 'appointment.php?type=installation',
@@ -23,11 +24,12 @@ $categories = [
   'maintenance' => [
     'label' => 'Maintenance & Inspection Services',
     'intro' => 'Routine testing, authority compliance inspections, safety audits, and scheduled upkeep to ensure all systems perform reliably during an emergency.',
+    'img' => 'assets/images/services/maintenance.jpg',
     'items' => [
-      ['Dry Riser System Inspection & Servicing', 'Periodic pressure testing, valve checks, and pipe integrity inspections of the unpressurized main line used by firefighters.'],
-      ['Total Flooding System Maintenance', 'Functional testing, cylinder weight/pressure audits, and nozzle inspections for clean-agent gas fire suppression systems in critical server rooms or enclosures.'],
-      ['Wet System / Wet Riser Maintenance', 'Auditing dedicated water storage tanks, booster pumps, and pressurized pipe manifolds to ensure immediate water availability upon valve activation.'],
-      ['Fire Alarm & Intercom Panel Testing', 'Regular signal and battery backup testing of alarm control units, emergency lighting, and voice communication lines.'],
+      ['Dry Riser System Inspection & Servicing', 'Periodic pressure testing, valve checks, and pipe integrity inspections of the unpressurized main line used by firefighters.', 'assets/images/products/maintenance-1.jpg'],
+      ['Total Flooding System Maintenance', 'Functional testing, cylinder weight/pressure audits, and nozzle inspections for clean-agent gas fire suppression systems in critical server rooms or enclosures.', 'assets/images/products/maintenance-2.jpg'],
+      ['Wet System / Wet Riser Maintenance', 'Auditing dedicated water storage tanks, booster pumps, and pressurized pipe manifolds to ensure immediate water availability upon valve activation.', 'assets/images/products/maintenance-3.jpg'],
+      ['Fire Alarm & Intercom Panel Testing', 'Regular signal and battery backup testing of alarm control units, emergency lighting, and voice communication lines.', 'assets/images/products/maintenance-4.jpg'],
     ],
     'cta_label' => 'Make an Appointment',
     'cta_link' => 'appointment.php?type=maintenance',
@@ -35,11 +37,12 @@ $categories = [
   'supply' => [
     'label' => 'Fire Equipment Supply & Sales',
     'intro' => 'Hardware, standalone units, emergency safety devices, and portable equipment supplied for building fire protection.',
+    'img' => 'assets/images/services/supply.jpg',
     'items' => [
-      ['Dry Riser System', 'A network of empty (dry) vertical pipes with external breeching inlets allowing the fire department to pump water directly into upper building floors.'],
-      ['Emergency Lights and Exit Signs', 'Battery-backed illuminated signs and emergency directional lamps that guide occupants safely toward emergency exits during power outages.'],
-      ['Fire Extinguishers', 'Portable, hand-held fire suppression cylinders (such as CO₂, Dry Powder, or Water/Foam) designed for immediate containment of small, localized fires.'],
-      ['Total Flooding System Hardware', 'Clean-agent gaseous suppression hardware (e.g., FM-200, Novec, CO₂ cylinders and release valves) that rapidly extinguishes fires without using water.'],
+      ['Dry Riser System', 'A network of empty (dry) vertical pipes with external breeching inlets allowing the fire department to pump water directly into upper building floors.', 'assets/images/products/supply-1.jpg'],
+      ['Emergency Lights and Exit Signs', 'Battery-backed illuminated signs and emergency directional lamps that guide occupants safely toward emergency exits during power outages.', 'assets/images/products/supply-2.jpg'],
+      ['Fire Extinguishers', 'Portable, hand-held fire suppression cylinders (such as CO₂, Dry Powder, or Water/Foam) designed for immediate containment of small, localized fires.', 'assets/images/products/supply-3.jpg'],
+      ['Total Flooding System Hardware', 'Clean-agent gaseous suppression hardware (e.g., FM-200, Novec, CO₂ cylinders and release valves) that rapidly extinguishes fires without using water.', 'assets/images/products/supply-4.jpg'],
     ],
     'cta_label' => 'Shop Equipment',
     'cta_link' => 'sale.php',
@@ -71,7 +74,7 @@ include __DIR__ . '/includes/header.php';
     <?php foreach ($categories as $slug => $cat): ?>
       <div class="tab-panel <?= $slug === $active_service ? 'active' : '' ?>" id="tab-<?= $slug ?>">
         <div class="service-intro">
-          <div class="img-placeholder" style="height:260px;">SERVICE IMAGE</div>
+          <img src="<?= htmlspecialchars($cat['img']) ?>" alt="<?= htmlspecialchars($cat['label']) ?>">
           <div>
             <span class="eyebrow"><?= $slug === 'supply' ? 'Fire Equipment' : 'Fire Protection Systems' ?></span>
             <h2 style="font-size:26px;"><?= htmlspecialchars($cat['label']) ?></h2>
@@ -82,7 +85,10 @@ include __DIR__ . '/includes/header.php';
         <div class="service-item-list">
           <?php foreach ($cat['items'] as $i => $item): ?>
             <div class="service-item">
-              <div class="num"><?= $i + 1 ?></div>
+              <div class="thumb">
+                <img src="<?= htmlspecialchars($item[2]) ?>" alt="<?= htmlspecialchars($item[0]) ?>">
+                <div class="num"><?= $i + 1 ?></div>
+              </div>
               <div>
                 <h4><?= htmlspecialchars($item[0]) ?></h4>
                 <p><?= htmlspecialchars($item[1]) ?></p>

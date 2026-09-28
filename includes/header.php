@@ -62,6 +62,9 @@ if (!empty($_SESSION['cart'])) {
             <div style="padding:2px 12px 10px; font-size:13px; font-weight:600;"><?= htmlspecialchars($user['name']) ?></div>
             <div class="divider"></div>
             <a href="home.php">My Home</a>
+            <?php if ($nav_mode === 'full'): ?>
+              <a href="order-history.php">My Orders</a>
+            <?php endif; ?>
             <a href="logout.php">Logout</a>
           <?php else: ?>
             <a href="login.php?mode=register">Register</a>

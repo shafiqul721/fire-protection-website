@@ -8,18 +8,35 @@ $page_title = 'Home';
 
 // Service cards content (also lives in DB service_categories, kept static here for the public page copy)
 $services = [
-  ['slug' => 'installation', 'title' => 'Project Engineering & Installation', 'text' => 'Custom M&E design, layout integration, wiring, piping and full turn-key setup to Bomba / NFPA standards.'],
-  ['slug' => 'maintenance', 'title' => 'Maintenance & Inspection Service', 'text' => 'Routine testing, compliance inspections, safety audits and scheduled upkeep to keep systems emergency-ready.'],
-  ['slug' => 'supply', 'title' => 'Fire Equipment Supply & Sales', 'text' => 'Extinguishers, exit signs, dry risers and clean-agent hardware for building fire protection.'],
+  ['slug' => 'installation', 'title' => 'Project Engineering & Installation', 'text' => 'Custom M&E design, layout integration, wiring, piping and full turn-key setup to Bomba / NFPA standards.', 'img' => 'assets/images/installation.jpg'],
+  ['slug' => 'maintenance', 'title' => 'Maintenance & Inspection Service', 'text' => 'Routine testing, compliance inspections, safety audits and scheduled upkeep to keep systems emergency-ready.', 'img' => 'assets/images/maintenance.jpg'],
+  ['slug' => 'supply', 'title' => 'Fire Equipment Supply & Sales', 'text' => 'Extinguishers, exit signs, dry risers and clean-agent hardware for building fire protection.', 'img' => 'assets/images/supply.jpg'],
 ];
 
 include __DIR__ . '/includes/head.php';
 include __DIR__ . '/includes/header.php';
 ?>
 
+<!-- ===================== PROMO / JOB OPENING POPUP ===================== -->
+<div class="promo-overlay" id="promoOverlay">
+  <div class="promo-box">
+    <button class="promo-close" id="promoClose" aria-label="Close">&times;</button>
+    <img src="assets/images/job-opening-poster.jpg" alt="We're Hiring" class="promo-img">
+    <div class="promo-body">
+      <span class="eyebrow">We're Hiring</span>
+      <h3>Join Our Team</h3>
+      <p>We're looking for fire protection technicians and engineers. Apply today and grow your career with us.</p>
+      <div class="promo-actions">
+        <a href="login.php?redirect=<?= urlencode('job.php') ?>" class="btn btn-primary btn-sm">Apply Now</a>
+        <button class="btn btn-outline btn-sm" id="promoDismiss" type="button">Maybe Later</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ===================== HERO ===================== -->
 <section class="hero" id="home">
-  <div class="hero-slide active" style="background-color:#20191c;">
+  <div class="hero-slide active" style="background-image:url('assets/images/hero-1.jpg');">
     <div class="container hero-content">
       <span class="eyebrow">Fire Protection & Safety Engineering</span>
       <h1>Complete Fire Protection &amp; Safety Engineering</h1>
@@ -30,7 +47,7 @@ include __DIR__ . '/includes/header.php';
       </div>
     </div>
   </div>
-  <div class="hero-slide" style="background-color:#2a1414;">
+  <div class="hero-slide" style="background-image:url('assets/images/hero-2.jpg');">
     <div class="container hero-content">
       <span class="eyebrow">Certified &amp; Compliant</span>
       <h1>Engineered to Malaysian &amp; International Standards</h1>
@@ -48,7 +65,7 @@ include __DIR__ . '/includes/header.php';
 <!-- ===================== ABOUT ===================== -->
 <section class="section" id="about">
   <div class="container grid-2">
-    <div class="img-placeholder" style="height:360px;">ABOUT US IMAGE</div>
+    <img src="assets/images/about-us.jpg" alt="About Us" style="width:100%; height:360px; object-fit:cover; border-radius:12px;">
     <div>
       <span class="eyebrow">About Us</span>
       <h2 class="section-title">Total Commitment in Building Industry</h2>
@@ -69,7 +86,7 @@ include __DIR__ . '/includes/header.php';
     <div class="grid-3">
       <?php foreach ($services as $s): ?>
       <div class="card">
-        <div class="img-placeholder card-media">SERVICE IMAGE</div>
+        <img src="<?= htmlspecialchars($s['img']) ?>" alt="<?= htmlspecialchars($s['title']) ?>" class="card-media">
         <div class="card-body">
           <h3><?= htmlspecialchars($s['title']) ?></h3>
           <p><?= htmlspecialchars($s['text']) ?></p>
@@ -83,5 +100,32 @@ include __DIR__ . '/includes/header.php';
 
 <?php include __DIR__ . '/includes/footer.php'; ?>
 <script src="assets/js/main.js"></script>
+<script>
+(function () {
+  var overlay = document.getElementById('promoOverlay');
+  if (!overlay) return;
+
+  // Show once per browser session, not on every single page refresh
+  if (sessionStorage.getItem('promoSeen')) return;
+
+  function closePromo() {
+    overlay.classList.remove('is-open');
+    sessionStorage.setItem('promoSeen', '1');
+  }
+
+  setTimeout(function () {
+    overlay.classList.add('is-open');
+  }, 800);
+
+  document.getElementById('promoClose').addEventListener('click', closePromo);
+  document.getElementById('promoDismiss').addEventListener('click', closePromo);
+  overlay.addEventListener('click', function (e) {
+    if (e.target === overlay) closePromo();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closePromo();
+  });
+})();
+</script>
 </body>
 </html>
