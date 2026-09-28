@@ -5,7 +5,7 @@
  */
 require_once __DIR__ . '/icons.php';
 $admin = current_admin();
-
+ 
 $nav_items = [
     'dashboard' => ['label' => 'Dashboard', 'icon' => 'dashboard', 'href' => 'dashboard.php'],
     'staff' => ['label' => 'Staff Management', 'icon' => 'staff', 'href' => 'staff.php'],
@@ -13,8 +13,9 @@ $nav_items = [
     'calendar' => ['label' => 'Calendar', 'icon' => 'calendar', 'href' => 'calendar.php'],
     'sales' => ['label' => 'Sales & Order', 'icon' => 'sales', 'href' => 'sales.php'],
     'appointments' => ['label' => 'Appointments', 'icon' => 'appointments', 'href' => 'appointments.php'],
+    'applicants' => ['label' => 'Applicants', 'icon' => 'applicants', 'href' => 'applicants.php'],
 ];
-
+ 
 // live counts for the notification bell
 $pendingOrders = (int) $pdo->query("SELECT COUNT(*) FROM orders WHERE fulfillment_status = 'pending' AND status = 'paid'")->fetchColumn();
 $pendingAppts = (int) $pdo->query("SELECT COUNT(*) FROM appointments WHERE status = 'pending'")->fetchColumn();
@@ -37,7 +38,7 @@ $notifCount = $pendingOrders + $pendingAppts;
       <a href="logout.php"><?= admin_icon('logout') ?> Log Out</a>
     </div>
   </aside>
-
+ 
   <div class="admin-main">
     <header class="admin-topbar">
       <h1><?= htmlspecialchars($page_title ?? 'Dashboard') ?></h1>
@@ -53,3 +54,4 @@ $notifCount = $pendingOrders + $pendingAppts;
       </div>
     </header>
     <div class="admin-content">
+ 
