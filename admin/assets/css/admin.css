@@ -319,8 +319,9 @@ td.num, th.num { text-align: right; }
 .inv-card-meta { font-size: 12.5px; margin: 4px 0 10px; }
 
 /* ---------- Calendar: Quick Add bar (top of page, no need to click a date cell) ---------- */
-.cal-quickadd { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; background: var(--color-bg-soft); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 12px 14px; margin-bottom: 14px; }
+.cal-quickadd { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; background: var(--color-bg-soft); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 12px 14px; margin-bottom: 26px; }
+.cal-qa-label { font-size: 13px; font-weight: 600; color: var(--color-text-muted); }
 .cal-qa-date { padding: 8px 10px; border-radius: 8px; border: 1.5px solid var(--color-border); font: inherit; font-size: 13px; }
-.cal-qa-title { flex: 1 1 260px; min-width: 200px; padding: 9px 14px; border-radius: 999px; border: 1.5px solid var(--color-border); font: inherit; font-size: 13.5px; }
-.cal-qa-title:focus, .cal-qa-date:focus { outline: 2px solid var(--color-red); outline-offset: 1px; }
+.cal-qa-date:focus { outline: 2px solid var(--color-red); outline-offset: 1px; }
+.cal-quickadd .abtn-sm { padding: 6px 14px; font-size: 12.5px; }
 @media (max-width: 640px) { .cal-quickadd { flex-direction: column; align-items: stretch; } }

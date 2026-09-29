@@ -136,32 +136,17 @@ document.querySelectorAll('[data-search-target]').forEach((input) => {
     renderCalendar();
   };
 
-  // ---------- Quick Add bar: add a reminder straight from the top of the page ----------
+  // ---------- Quick Add bar: pick a date up top, then Add opens the usual reminder form ----------
   const qaDate = document.getElementById('qa-date');
   if (qaDate) {
-    qaDate.value = dstr(TODAY); // default to today so it's a single click to add something for now
-    const qaTitle = document.getElementById('qa-title');
-    const qaPriorityWrap = document.getElementById('qa-priority');
-    let qaPriority = 'Medium';
-    qaPriorityWrap.querySelectorAll('[data-pick-label]').forEach((b) => b.addEventListener('click', () => {
-      qaPriority = b.dataset.pickLabel;
-      qaPriorityWrap.querySelectorAll('[data-pick-label]').forEach((x) => x.classList.toggle('active', x === b));
-    }));
+    qaDate.value = dstr(TODAY); // default to today
 
     window.quickAddNote = function () {
-      const title = qaTitle.value.trim();
       const date = qaDate.value;
       if (!date) { alert('Please choose a date.'); return; }
-      if (!title) { alert('Please type what the task is.'); qaTitle.focus(); return; }
-      stickyNotes[date] = stickyNotes[date] || [];
-      stickyNotes[date].push({ id: noteSeq++, title, priority: qaPriority, description: '' });
-      saveNotes(stickyNotes);
-      qaTitle.value = '';           // keep date + priority so several tasks in a row are fast to add
-      qaTitle.focus();
-      calCursor = new Date(date + 'T00:00:00'); // jump the visible month to wherever the task landed
-      renderCalendar();
+      calCursor = new Date(date + 'T00:00:00'); // jump the visible month to match the chosen date
+      window.addNote(date);                     // opens the normal Add Reminder form (title, priority, description)
     };
-    qaTitle.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); window.quickAddNote(); } });
   }
 
   window.setCalView = function (v) {

@@ -43,14 +43,9 @@ include __DIR__ . '/includes/admin-shell-open.php';
 </div>
 
 <div class="cal-quickadd">
+  <label for="qa-date" class="cal-qa-label">Add a task for:</label>
   <input type="date" id="qa-date" class="cal-qa-date">
-  <input type="text" id="qa-title" class="cal-qa-title" placeholder="Type a task and hit Add — no need to click into the grid" maxlength="120">
-  <div class="cal-picker" id="qa-priority">
-    <button type="button" class="cal-cta cta-urgent" data-pick-label="Urgent"><i></i> High</button>
-    <button type="button" class="cal-cta cta-medium active" data-pick-label="Medium"><i></i> Medium</button>
-    <button type="button" class="cal-cta cta-low" data-pick-label="Low"><i></i> Low</button>
-  </div>
-  <button type="button" class="abtn abtn-primary" onclick="quickAddNote()">+ Add</button>
+  <button type="button" class="abtn abtn-sm abtn-primary" onclick="quickAddNote()">+ Add</button>
 </div>
 
 <div class="cal-legend">
