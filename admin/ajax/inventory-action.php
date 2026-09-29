@@ -158,6 +158,25 @@ if ($action === 'add_item') {
         }
     }
 
+} elseif ($action === 'rename_category') {
+    require_admin_role(); // category management is Admin-only
+
+    $categoryId = (int) ($_POST['category_id'] ?? 0);
+    $name = trim($_POST['category_name'] ?? '');
+
+    if ($name === '') {
+        admin_flash_set('error', 'Please enter a category name.');
+    } else {
+        $dupe = $pdo->prepare('SELECT id FROM categories WHERE name = ? AND id != ?');
+        $dupe->execute([$name, $categoryId]);
+        if ($dupe->fetch()) {
+            admin_flash_set('error', 'Another category already has that name.');
+        } else {
+            $pdo->prepare('UPDATE categories SET name = ? WHERE id = ?')->execute([$name, $categoryId]);
+            admin_flash_set('success', 'Category renamed to "' . $name . '".');
+        }
+    }
+
 } elseif ($action === 'delete_category') {
     require_admin_role(); // category management is Admin-only
 

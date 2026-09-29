@@ -133,11 +133,12 @@ include __DIR__ . '/includes/admin-shell-open.php';
                     <button type="submit" class="abtn abtn-sm">Reorder +20</button>
                   </form>
                 <?php endif; ?>
-                <form method="POST" action="ajax/inventory-action.php" style="display:inline;" onsubmit="return confirm('Remove \'' + <?= json_encode($p['name']) ?> + '\' from inventory? This cannot be undone.');">
+                <form method="POST" action="ajax/inventory-action.php" style="display:inline;" id="remove-form-<?= $p['id'] ?>">
                   <input type="hidden" name="action" value="delete_item">
                   <input type="hidden" name="product_id" value="<?= $p['id'] ?>">
                   <input type="hidden" name="redirect" value="inventory.php">
-                  <button type="submit" class="abtn abtn-sm abtn-danger">Remove</button>
+                  <button type="button" class="abtn abtn-sm abtn-danger"
+                          onclick="confirmRemoveItem('remove-form-<?= $p['id'] ?>', <?= htmlspecialchars(json_encode($p['name']), ENT_QUOTES) ?>)">Remove</button>
                 </form>
               </div>
             </div>
@@ -210,6 +211,21 @@ include __DIR__ . '/includes/admin-shell-open.php';
 </div>
 
 <!-- Manage Categories: create new + list/delete existing -->
+<!-- Confirm Remove Item (shared modal used by every card's Remove button) -->
+<div class="modal-overlay" id="modal-confirm-remove">
+  <div class="admin-modal" style="max-width:380px;">
+    <div class="modal-head"><h3>Remove Item?</h3><button class="modal-close" data-modal-close><?= admin_icon('x', 16) ?></button></div>
+    <p style="margin:0 0 22px; color:var(--color-text-muted); font-size:14px;">
+      Are you sure you want to remove <strong id="confirm-remove-name">this item</strong> from inventory?
+      This cannot be undone — if you change your mind you'll need to add it again.
+    </p>
+    <div class="modal-actions">
+      <button type="button" class="abtn" data-modal-close>Cancel</button>
+      <button type="button" class="abtn abtn-danger" id="confirm-remove-btn">Yes, Remove It</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modal-manage-categories">
   <div class="admin-modal">
     <div class="modal-head"><h3>Manage Categories</h3><button class="modal-close" data-modal-close><?= admin_icon('x', 16) ?></button></div>
@@ -225,18 +241,57 @@ include __DIR__ . '/includes/admin-shell-open.php';
     <?php if (empty($categories)): ?>
       <p class="form-note">No categories yet.</p>
     <?php else: foreach ($categories as $cat): $itemCount = count($productsByCategory[$cat['id']] ?? []); ?>
-      <div style="display:flex; align-items:center; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--color-border);">
-        <span><?= htmlspecialchars($cat['name']) ?> <span style="color:var(--color-text-muted); font-size:12px;">(<?= $itemCount ?> item<?= $itemCount == 1 ? '' : 's' ?>)</span></span>
-        <form method="POST" action="ajax/inventory-action.php" onsubmit="return confirm('Delete category &quot;<?= htmlspecialchars(addslashes($cat['name'])) ?>&quot;?');">
-          <input type="hidden" name="action" value="delete_category">
+      <div class="cat-row" id="cat-row-<?= $cat['id'] ?>" style="padding:10px 0; border-bottom:1px solid var(--color-border);">
+        <!-- view mode -->
+        <div class="cat-row-view" style="display:flex; align-items:center; justify-content:space-between;">
+          <span class="cat-row-name"><?= htmlspecialchars($cat['name']) ?> <span style="color:var(--color-text-muted); font-size:12px;">(<?= $itemCount ?> item<?= $itemCount == 1 ? '' : 's' ?>)</span></span>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="abtn abtn-sm" onclick="catEditToggle(<?= $cat['id'] ?>, true)" title="Rename category"><?= admin_icon('edit', 13) ?></button>
+            <form method="POST" action="ajax/inventory-action.php" onsubmit="return confirm('Delete category &quot;<?= htmlspecialchars(addslashes($cat['name'])) ?>&quot;?');">
+              <input type="hidden" name="action" value="delete_category">
+              <input type="hidden" name="category_id" value="<?= $cat['id'] ?>">
+              <input type="hidden" name="redirect" value="inventory.php">
+              <button type="submit" class="abtn abtn-sm abtn-danger" <?= $itemCount > 0 ? 'title="Move or delete its items first"' : '' ?>><?= admin_icon('trash', 13) ?></button>
+            </form>
+          </div>
+        </div>
+        <!-- edit mode (hidden until Edit is clicked) -->
+        <form class="cat-row-edit" method="POST" action="ajax/inventory-action.php" style="display:none; gap:8px; align-items:center;">
+          <input type="hidden" name="action" value="rename_category">
           <input type="hidden" name="category_id" value="<?= $cat['id'] ?>">
           <input type="hidden" name="redirect" value="inventory.php">
-          <button type="submit" class="abtn abtn-sm abtn-danger" <?= $itemCount > 0 ? 'title="Move or delete its items first"' : '' ?>><?= admin_icon('trash', 13) ?></button>
+          <input type="text" name="category_name" value="<?= htmlspecialchars($cat['name']) ?>" required
+                 style="flex:1; padding:8px 12px; border-radius:6px; border:1px solid var(--color-border);">
+          <button type="submit" class="abtn abtn-sm abtn-primary">Save</button>
+          <button type="button" class="abtn abtn-sm" onclick="catEditToggle(<?= $cat['id'] ?>, false)">Cancel</button>
         </form>
       </div>
     <?php endforeach; endif; ?>
   </div>
 </div>
+
+<script>
+function catEditToggle(id, editing) {
+  const row = document.getElementById('cat-row-' + id);
+  if (!row) return;
+  row.querySelector('.cat-row-view').style.display = editing ? 'none' : 'flex';
+  const editForm = row.querySelector('.cat-row-edit');
+  editForm.style.display = editing ? 'flex' : 'none';
+  if (editing) editForm.querySelector('input[name="category_name"]').select();
+}
+</script>
+
+<script>
+let __pendingRemoveFormId = null;
+function confirmRemoveItem(formId, name) {
+  __pendingRemoveFormId = formId;
+  document.getElementById('confirm-remove-name').textContent = name;
+  document.getElementById('modal-confirm-remove').classList.add('active');
+}
+document.getElementById('confirm-remove-btn').addEventListener('click', function () {
+  if (__pendingRemoveFormId) document.getElementById(__pendingRemoveFormId).submit();
+});
+</script>
 
 <!-- Log Maintenance -->
 <div class="modal-overlay" id="modal-log-maint">
