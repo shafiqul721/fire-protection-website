@@ -84,3 +84,4 @@ INSERT INTO users (name, email, password_hash, role) VALUES
 ('John Doe', 'john@kaiser.com', '$2y$10$P/vhCYYShdKuRB8J.99OqetPYNGvC2zqkXlBGFcImMNQ1ZeluMzN2', 'staff'),
 ('Sarah Jenkins', 'sarah@kaiser.com', '$2y$10$P/vhCYYShdKuRB8J.99OqetPYNGvC2zqkXlBGFcImMNQ1ZeluMzN2', 'staff'),
 ('Mike Ross', 'mike@kaiser.com', '$2y$10$P/vhCYYShdKuRB8J.99OqetPYNGvC2zqkXlBGFcImMNQ1ZeluMzN2', 'staff');
+

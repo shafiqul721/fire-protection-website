@@ -88,6 +88,25 @@ if ($action === 'add_item') {
         }
     }
 
+} elseif ($action === 'delete_item') {
+    $productId = (int) ($_POST['product_id'] ?? 0);
+    $cur = $pdo->prepare('SELECT image, name FROM products WHERE id = ?');
+    $cur->execute([$productId]);
+    $existing = $cur->fetch();
+
+    if (!$existing) {
+        admin_flash_set('error', 'Item not found.');
+    } else {
+        try {
+            $pdo->prepare('DELETE FROM products WHERE id = ?')->execute([$productId]);
+            delete_product_image($existing['image']);
+            admin_flash_set('success', htmlspecialchars($existing['name']) . ' removed from inventory.');
+        } catch (PDOException $e) {
+            error_log('inventory delete_item failed: ' . $e->getMessage());
+            admin_flash_set('error', 'Could not remove this item. It may still be referenced elsewhere.');
+        }
+    }
+
 } elseif ($action === 'reorder') {
     $productId = (int) ($_POST['product_id'] ?? 0);
     $qty = max(1, (int) ($_POST['qty'] ?? 20));

@@ -133,6 +133,12 @@ include __DIR__ . '/includes/admin-shell-open.php';
                     <button type="submit" class="abtn abtn-sm">Reorder +20</button>
                   </form>
                 <?php endif; ?>
+                <form method="POST" action="ajax/inventory-action.php" style="display:inline;" onsubmit="return confirm('Remove \'' + <?= json_encode($p['name']) ?> + '\' from inventory? This cannot be undone.');">
+                  <input type="hidden" name="action" value="delete_item">
+                  <input type="hidden" name="product_id" value="<?= $p['id'] ?>">
+                  <input type="hidden" name="redirect" value="inventory.php">
+                  <button type="submit" class="abtn abtn-sm abtn-danger">Remove</button>
+                </form>
               </div>
             </div>
           </div>
