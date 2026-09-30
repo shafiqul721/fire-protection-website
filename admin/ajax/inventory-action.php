@@ -117,23 +117,38 @@ if ($action === 'add_item') {
 } elseif ($action === 'update_stock') {
     $productId = (int) ($_POST['product_id'] ?? 0);
     $newStock = $_POST['new_stock'] ?? '';
+
     if ($productId && $newStock !== '' && (int) $newStock >= 0) {
-        $stmt = $pdo->prepare('UPDATE products SET stock = ? WHERE id = ?');
-        $stmt->execute([(int) $newStock, $productId]);
-        admin_flash_set('success', 'Stock level updated.');
+        $newStock = (int) $newStock;
+        $cur = $pdo->prepare('SELECT name, stock FROM products WHERE id = ?');
+        $cur->execute([$productId]);
+        $product = $cur->fetch();
+
+        if (!$product) {
+            admin_flash_set('error', 'Item not found.');
+        } else {
+            $oldStock = (int) $product['stock'];
+            $pdo->prepare('UPDATE products SET stock = ? WHERE id = ?')->execute([$newStock, $productId]);
+
+            // Auto-log who changed the quantity and by how much (replaces manual "Log Maintenance" tickets)
+            if ($newStock !== $oldStock) {
+                $admin = current_admin();
+                $direction = $newStock > $oldStock ? 'increased' : 'decreased';
+                $title = 'Stock ' . $direction . ': ' . $oldStock . ' → ' . $newStock . ' units';
+                $pdo->prepare("INSERT INTO maintenance_tickets (product_id, title, status, updated_by_id, updated_by_name) VALUES (?,?,'resolved',?,?)")
+                    ->execute([$productId, $title, $admin['id'] ?? null, $admin['name'] ?? 'Unknown']);
+            }
+            admin_flash_set('success', 'Stock level updated.');
+        }
     } else {
         admin_flash_set('error', 'Please enter a valid stock quantity (0 or more).');
     }
 
-} elseif ($action === 'log_maintenance') {
-    $productId = !empty($_POST['product_id']) ? (int) $_POST['product_id'] : null;
-    $title = trim($_POST['title'] ?? '');
-    $description = trim($_POST['description'] ?? '');
-    if ($title !== '') {
-        $stmt = $pdo->prepare('INSERT INTO maintenance_tickets (product_id, title, description) VALUES (?,?,?)');
-        $stmt->execute([$productId, $title, $description]);
-        admin_flash_set('success', 'Maintenance ticket logged.');
-    }
+} elseif ($action === 'delete_ticket') {
+    $ticketId = (int) ($_POST['ticket_id'] ?? 0);
+    $stmt = $pdo->prepare('DELETE FROM maintenance_tickets WHERE id = ?');
+    $stmt->execute([$ticketId]);
+    admin_flash_set('success', 'Log entry deleted.');
 
 } elseif ($action === 'resolve_ticket') {
     $ticketId = (int) ($_POST['ticket_id'] ?? 0);

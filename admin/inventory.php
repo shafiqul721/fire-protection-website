@@ -60,7 +60,6 @@ include __DIR__ . '/includes/admin-shell-open.php';
 <div class="admin-page-header">
   <h2>Maintenance &amp; Inventory</h2>
   <div class="actions">
-    <button class="abtn" data-modal-open="log-maint"><?= admin_icon('wrench', 15) ?> Log Maintenance</button>
     <?php if (current_admin()['role'] === 'admin'): ?>
       <button class="abtn" data-modal-open="manage-categories"><?= admin_icon('box', 15) ?> Manage Categories</button>
     <?php endif; ?>
@@ -144,25 +143,24 @@ include __DIR__ . '/includes/admin-shell-open.php';
 </div>
 
 <div class="panel">
-  <h3>Maintenance Tickets</h3>
+  <h3>Stock Update Log</h3>
   <table>
-    <tr><th>Ticket</th><th>Related Item</th><th>Status</th><th></th></tr>
+    <tr><th>Item</th><th>Change</th><th>Updated By</th><th>Date</th><th></th></tr>
     <?php if (empty($tickets)): ?>
-      <tr><td colspan="4" class="form-note">No maintenance tickets logged yet.</td></tr>
+      <tr><td colspan="5" class="form-note">No stock changes logged yet — this fills in automatically whenever someone uses "Update Qty".</td></tr>
     <?php else: foreach ($tickets as $t): ?>
       <tr>
-        <td><?= htmlspecialchars($t['title']) ?></td>
         <td><?= htmlspecialchars($t['product_name'] ?? '—') ?></td>
-        <td><span class="status-pill status-<?= $t['status'] ?>"><?= ucfirst(str_replace('_', ' ', $t['status'])) ?></span></td>
+        <td><?= htmlspecialchars($t['title']) ?></td>
+        <td><?= htmlspecialchars($t['updated_by_name'] ?? '—') ?></td>
+        <td><?= date('M j, Y g:i A', strtotime($t['created_at'])) ?></td>
         <td>
-          <?php if ($t['status'] !== 'resolved'): ?>
-            <form method="POST" action="ajax/inventory-action.php" style="display:inline;">
-              <input type="hidden" name="action" value="resolve_ticket">
-              <input type="hidden" name="ticket_id" value="<?= $t['id'] ?>">
-              <input type="hidden" name="redirect" value="inventory.php">
-              <button type="submit" class="abtn abtn-sm">Mark Resolved</button>
-            </form>
-          <?php endif; ?>
+          <form method="POST" action="ajax/inventory-action.php" style="display:inline;" id="delete-log-form-<?= $t['id'] ?>">
+            <input type="hidden" name="action" value="delete_ticket">
+            <input type="hidden" name="ticket_id" value="<?= $t['id'] ?>">
+            <input type="hidden" name="redirect" value="inventory.php">
+            <button type="button" class="abtn abtn-sm abtn-danger" onclick="confirmDeleteLog('delete-log-form-<?= $t['id'] ?>')">Delete</button>
+          </form>
         </td>
       </tr>
     <?php endforeach; endif; ?>
@@ -213,6 +211,20 @@ include __DIR__ . '/includes/admin-shell-open.php';
     <div class="modal-actions">
       <button type="button" class="abtn" data-modal-close>Cancel</button>
       <button type="button" class="abtn abtn-danger" id="confirm-remove-btn">Yes, Remove It</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Delete Log Entry (shared modal used by every Stock Update Log row's Delete button) -->
+<div class="modal-overlay" id="modal-confirm-delete-log">
+  <div class="admin-modal" style="max-width:380px;">
+    <div class="modal-head"><h3>Delete Log Entry?</h3><button class="modal-close" data-modal-close><?= admin_icon('x', 16) ?></button></div>
+    <p style="margin:0 0 22px; color:var(--color-text-muted); font-size:14px;">
+      Are you sure you want to delete this stock update record? This cannot be undone.
+    </p>
+    <div class="modal-actions">
+      <button type="button" class="abtn" data-modal-close>Cancel</button>
+      <button type="button" class="abtn abtn-danger" id="confirm-delete-log-btn">Yes, Delete It</button>
     </div>
   </div>
 </div>
@@ -282,30 +294,17 @@ function confirmRemoveItem(formId, name) {
 document.getElementById('confirm-remove-btn').addEventListener('click', function () {
   if (__pendingRemoveFormId) document.getElementById(__pendingRemoveFormId).submit();
 });
+
+let __pendingDeleteLogFormId = null;
+function confirmDeleteLog(formId) {
+  __pendingDeleteLogFormId = formId;
+  document.getElementById('modal-confirm-delete-log').classList.add('active');
+}
+document.getElementById('confirm-delete-log-btn').addEventListener('click', function () {
+  if (__pendingDeleteLogFormId) document.getElementById(__pendingDeleteLogFormId).submit();
+});
 </script>
 
-<!-- Log Maintenance -->
-<div class="modal-overlay" id="modal-log-maint">
-  <div class="admin-modal">
-    <div class="modal-head"><h3>Log Maintenance Ticket</h3><button class="modal-close" data-modal-close><?= admin_icon('x', 16) ?></button></div>
-    <form method="POST" action="ajax/inventory-action.php">
-      <input type="hidden" name="action" value="log_maintenance">
-      <input type="hidden" name="redirect" value="inventory.php">
-      <div class="mfield"><label>Related Item (optional)</label>
-        <select name="product_id">
-          <option value="">-- None --</option>
-          <?php foreach ($allProducts as $p): ?><option value="<?= $p['id'] ?>"><?= htmlspecialchars($p['name']) ?></option><?php endforeach; ?>
-        </select>
-      </div>
-      <div class="mfield"><label>Ticket Title</label><input type="text" name="title" required placeholder="e.g. Sprinkler head inspection @ Bldg B"></div>
-      <div class="mfield"><label>Description</label><textarea name="description" rows="3"></textarea></div>
-      <div class="modal-actions">
-        <button type="button" class="abtn" data-modal-close>Cancel</button>
-        <button type="submit" class="abtn abtn-primary">Log Ticket</button>
-      </div>
-    </form>
-  </div>
-</div>
 
 <!-- Edit Item (shared modal, filled from the card's data-product) -->
 <div class="modal-overlay" id="modal-edit-item">
