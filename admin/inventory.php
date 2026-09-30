@@ -124,15 +124,6 @@ include __DIR__ . '/includes/admin-shell-open.php';
                           'reorder_level' => (int)$p['reorder_level'], 'image' => $img
                         ]), ENT_QUOTES) ?>">Edit</button>
                 <button type="button" class="abtn abtn-sm" data-modal-open="qty-<?= $p['id'] ?>">Update Qty</button>
-                <?php if ($status !== 'ok'): ?>
-                  <form method="POST" action="ajax/inventory-action.php" style="display:inline;">
-                    <input type="hidden" name="action" value="reorder">
-                    <input type="hidden" name="product_id" value="<?= $p['id'] ?>">
-                    <input type="hidden" name="qty" value="20">
-                    <input type="hidden" name="redirect" value="inventory.php">
-                    <button type="submit" class="abtn abtn-sm">Reorder +20</button>
-                  </form>
-                <?php endif; ?>
                 <form method="POST" action="ajax/inventory-action.php" style="display:inline;" id="remove-form-<?= $p['id'] ?>">
                   <input type="hidden" name="action" value="delete_item">
                   <input type="hidden" name="product_id" value="<?= $p['id'] ?>">
