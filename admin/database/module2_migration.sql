@@ -42,9 +42,9 @@ ALTER TABLE orders
 ALTER TABLE appointments
   ADD COLUMN IF NOT EXISTS assigned_staff_id INT NULL AFTER user_id;
 
--- ALTER TABLE appointments
---   ADD CONSTRAINT fk_appt_staff
---   FOREIGN KEY (assigned_staff_id) REFERENCES users(id) ON DELETE SET NULL;
+-- -- ALTER TABLE appointments
+-- --   ADD CONSTRAINT fk_appt_staff
+-- --   FOREIGN KEY (assigned_staff_id) REFERENCES users(id) ON DELETE SET NULL;
 
 -- ---------------------------------------------------------
 -- Staff tasks (Staff Management "Assign Task" modal)
@@ -102,7 +102,7 @@ WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.email = s.email);
 -- ---------------------------------------------------------
 SHOW COLUMNS FROM orders LIKE 'fulfillment_status';
 -- Adds applicant contact + CV columns to job_applications for resume.php.
-  ADD COLUMN IF NOT EXISTS cv_original_name VARCHAR(200) NULL;
+ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS email VARCHAR(150) NULL, ADD COLUMN IF NOT EXISTS phone VARCHAR(20) NULL, ADD COLUMN IF NOT EXISTS cover_note TEXT NULL, ADD COLUMN IF NOT EXISTS cv_path VARCHAR(255) NULL, ADD COLUMN IF NOT EXISTS cv_original_name VARCHAR(200) NULL;
 
   -- Adds a photo column to products (used by the Inventory card view).
 -- Run once:  mysql -u root kaiser_fire < admin/database/module5_product_images_migration.sql
