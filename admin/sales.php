@@ -108,7 +108,7 @@ include __DIR__ . '/includes/admin-shell-open.php';
         <td><?= htmlspecialchars($paymentLabel) ?></td>
         <td><span class="status-pill status-<?= $o['fulfillment_status'] ?>"><?= ucfirst($o['fulfillment_status']) ?></span></td>
         <td>
-          <?php if ($o['fulfillment_status'] === 'pending' && $o['status'] === 'paid'): ?>
+          <?php if ($o['fulfillment_status'] === 'pending'): ?>
             <button class="abtn abtn-sm" data-modal-open="order-<?= $o['id'] ?>">Review</button>
           <?php else: ?>
             <button class="abtn abtn-sm" data-modal-open="order-<?= $o['id'] ?>">Details</button>
@@ -131,13 +131,26 @@ include __DIR__ . '/includes/admin-shell-open.php';
     <div class="mfield"><label>Payment Verification</label><div class="value-box"><?= $o['status'] === 'paid' ? 'Verified — Stripe session ' . htmlspecialchars($o['stripe_session_id'] ?? '') : ucfirst($o['status']) ?></div></div>
     <div class="mfield"><label>Current Status</label><div class="value-box"><span class="status-pill status-<?= $o['fulfillment_status'] ?>"><?= ucfirst($o['fulfillment_status']) ?></span><?= $o['rejection_reason'] ? ' — ' . htmlspecialchars($o['rejection_reason']) : '' ?></div></div>
 
-    <?php if ($o['fulfillment_status'] === 'pending' && $o['status'] === 'paid'): ?>
-      <form method="POST" action="ajax/order-action.php">
+    <?php if ($o['fulfillment_status'] === 'pending'): ?>
+      <form method="POST" action="ajax/order-action.php" id="order-form-<?= $o['id'] ?>">
         <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
         <input type="hidden" name="redirect" value="sales.php">
-        <div class="mfield"><label>Rejection Reason (only needed if rejecting)</label><input type="text" name="rejection_reason" placeholder="Optional notes"></div>
+        <div class="mfield"><label>Rejection Reason (only needed if rejecting)</label>
+          <select id="reason-preset-<?= $o['id'] ?>" onchange="applyReasonPreset(<?= $o['id'] ?>)">
+            <option value="">— Choose a common reason —</option>
+            <option value="Out of stock">Out of stock</option>
+            <option value="Insufficient stock for full quantity requested">Insufficient stock for full quantity requested</option>
+            <option value="Unable to verify payment">Unable to verify payment</option>
+            <option value="Incomplete or invalid delivery address">Incomplete or invalid delivery address</option>
+            <option value="Duplicate order">Duplicate order</option>
+            <option value="Customer requested cancellation">Customer requested cancellation</option>
+            <option value="Suspected fraudulent order">Suspected fraudulent order</option>
+            <option value="__custom__">Other (type your own below)</option>
+          </select>
+          <input type="text" name="rejection_reason" id="reason-text-<?= $o['id'] ?>" placeholder="Reason shown to the customer if you reject this order" style="margin-top:8px;">
+        </div>
         <div class="modal-actions">
-          <button type="submit" name="action" value="reject" class="abtn abtn-danger">Reject Order</button>
+          <button type="submit" name="action" value="reject" class="abtn abtn-danger" onclick="return confirmReject(<?= $o['id'] ?>)">Reject Order</button>
           <button type="submit" name="action" value="approve" class="abtn abtn-primary">Approve &amp; Dispatch</button>
         </div>
       </form>
@@ -158,3 +171,25 @@ include __DIR__ . '/includes/admin-shell-open.php';
   </div>
 </div>
 <?php endforeach; ?>
+
+<script>
+function confirmReject(orderId) {
+  const text = document.getElementById('reason-text-' + orderId);
+  if (!text.value.trim()) {
+    alert('Please choose or type a reason for rejecting this order — the customer will see it.');
+    text.focus();
+    return false;
+  }
+  return confirm('Reject this order? The customer will be notified with the reason you entered.');
+}
+function applyReasonPreset(orderId) {
+  const preset = document.getElementById('reason-preset-' + orderId);
+  const text = document.getElementById('reason-text-' + orderId);
+  if (preset.value && preset.value !== '__custom__') {
+    text.value = preset.value;
+  } else if (preset.value === '__custom__') {
+    text.value = '';
+    text.focus();
+  }
+}
+</script>

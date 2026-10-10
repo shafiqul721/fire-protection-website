@@ -42,6 +42,20 @@ include __DIR__ . '/includes/admin-shell-open.php';
   </div>
 </div>
 
+<div class="cal-quickadd">
+  <label for="qa-date" class="cal-qa-label">Add a task for:</label>
+  <input type="date" id="qa-date" class="cal-qa-date">
+  <button type="button" class="abtn abtn-sm abtn-primary" onclick="quickAddNote()">+ Add</button>
+</div>
+
+<div class="cal-legend">
+  <span class="cal-legend-title">Show priority:</span>
+  <button type="button" class="cal-cta active" data-cal-filter="all" onclick="calSetFilter('all')">All</button>
+  <button type="button" class="cal-cta cta-urgent" data-cal-filter="Urgent" onclick="calSetFilter('Urgent')"><i></i> High Priority</button>
+  <button type="button" class="cal-cta cta-medium" data-cal-filter="Medium" onclick="calSetFilter('Medium')"><i></i> Medium Priority</button>
+  <button type="button" class="cal-cta cta-low" data-cal-filter="Low" onclick="calSetFilter('Low')"><i></i> Low Priority</button>
+</div>
+
 <div id="cal-month-view"></div>
 <div id="cal-week-view" style="display:none;"></div>
 
@@ -59,11 +73,16 @@ include __DIR__ . '/includes/admin-shell-open.php';
     <div class="mfield"><label>Date</label><div class="value-box" id="note-form-date"></div></div>
     <div class="mfield"><label>Title</label><input type="text" id="note-form-title" placeholder="e.g. Call back Apex Logistics"></div>
     <div class="mfield"><label>Priority</label>
-      <select id="note-form-priority">
-        <option value="Urgent">Urgent</option>
+      <select id="note-form-priority" hidden>
+        <option value="Urgent">High</option>
         <option value="Medium" selected>Medium</option>
         <option value="Low">Low</option>
       </select>
+      <div class="cal-picker">
+        <button type="button" class="cal-cta cta-urgent" data-pick-label="Urgent"><i></i> High Priority</button>
+        <button type="button" class="cal-cta cta-medium" data-pick-label="Medium"><i></i> Medium Priority</button>
+        <button type="button" class="cal-cta cta-low" data-pick-label="Low"><i></i> Low Priority</button>
+      </div>
     </div>
     <div class="mfield"><label>Description</label><textarea id="note-form-description" rows="3" placeholder="Optional details..."></textarea></div>
     <div class="modal-actions">

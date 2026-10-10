@@ -87,7 +87,6 @@ CREATE TABLE IF NOT EXISTS maintenance_tickets (
 -- Default password for ALL seeded accounts: Password123!
 -- CHANGE THESE before putting the site anywhere near production.
 -- ---------------------------------------------------------
-INSERT INTO users (name, email, password_hash, role)
 SELECT s.name, s.email, s.password_hash, s.role
 FROM (
     SELECT 'Admin User'    AS name, 'admin@kaiser.com' AS email, '$2y$10$P/vhCYYShdKuRB8J.99OqetPYNGvC2zqkXlBGFcImMNQ1ZeluMzN2' AS password_hash, 'admin' AS role
@@ -102,3 +101,11 @@ WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.email = s.email);
 -- Quick check: this should list fulfillment_status and rejection_reason
 -- ---------------------------------------------------------
 SHOW COLUMNS FROM orders LIKE 'fulfillment_status';
+-- Adds applicant contact + CV columns to job_applications for resume.php.
+  ADD COLUMN IF NOT EXISTS cv_original_name VARCHAR(200) NULL;
+
+  -- Adds a photo column to products (used by the Inventory card view).
+-- Run once:  mysql -u root kaiser_fire < admin/database/module5_product_images_migration.sql
+-- (IF NOT EXISTS works on MariaDB/XAMPP. On MySQL 8, remove it.)
+USE kaiser_fire;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS image VARCHAR(255) NULL;
