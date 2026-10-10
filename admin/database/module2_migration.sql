@@ -43,7 +43,7 @@ ALTER TABLE appointments
   ADD COLUMN IF NOT EXISTS assigned_staff_id INT NULL AFTER user_id;
 
 ALTER TABLE appointments
-  ADD CONSTRAINT IF NOT EXISTS fk_appt_staff
+  ADD CONSTRAINT fk_appt_staff
   FOREIGN KEY (assigned_staff_id) REFERENCES users(id) ON DELETE SET NULL;
 
 -- ---------------------------------------------------------
