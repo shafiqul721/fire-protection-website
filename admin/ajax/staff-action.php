@@ -28,3 +28,4 @@ if ($action === 'add_staff') {
 
 header('Location: ' . $redirect);
 exit;
+

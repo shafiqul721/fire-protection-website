@@ -1,46 +1,57 @@
 -- =========================================================
 -- KAISER Fire Protection — Admin Webpage (Module 2)
--- Migration: extends the SAME `kaiser_fire` database used by
--- the customer webpage (Module 1). Run this AFTER schema.sql.
--- Import via phpMyAdmin, or:
+-- Migration (RE-RUNNABLE): extends the SAME `kaiser_fire` database
+-- used by the customer webpage (Module 1). Run AFTER schema.sql.
+--
+-- Safe to run more than once: every statement checks whether the
+-- column / constraint / table / row already exists, so a partly
+-- applied earlier run will simply be completed.
+--
+-- Requires MariaDB 10.0.2+ (this is what XAMPP ships with).
+-- Import via phpMyAdmin (select nothing first, the USE below handles it), or:
 --   mysql -u root kaiser_fire < module2_migration.sql
 -- =========================================================
 USE kaiser_fire;
 
 -- ---------------------------------------------------------
--- Products: add a category (Inventory page groups/filters by this)
+-- Products: category (Inventory page groups/filters by this)
 -- and a reorder threshold used to flag "Low stock".
 -- ---------------------------------------------------------
 ALTER TABLE products
-  ADD COLUMN category VARCHAR(100) NOT NULL DEFAULT 'General' AFTER name,
-  ADD COLUMN reorder_level INT NOT NULL DEFAULT 5 AFTER stock;
+  ADD COLUMN IF NOT EXISTS category VARCHAR(100) NOT NULL DEFAULT 'General' AFTER name,
+  ADD COLUMN IF NOT EXISTS reorder_level INT NOT NULL DEFAULT 5 AFTER stock;
 
-UPDATE products SET category = 'Extinguishers' WHERE name LIKE '%Extinguisher%';
-UPDATE products SET category = 'Emergency Lighting' WHERE name LIKE '%Exit Sign%' OR name LIKE '%Emergency%Light%';
+UPDATE products SET category = 'Extinguishers'       WHERE name LIKE '%Extinguisher%';
+UPDATE products SET category = 'Emergency Lighting'  WHERE name LIKE '%Exit Sign%' OR name LIKE '%Emergency%Light%';
 UPDATE products SET category = 'Suppression Systems' WHERE name LIKE '%Dry Riser%' OR name LIKE '%FM-200%';
 
 -- ---------------------------------------------------------
 -- Orders: separate the ADMIN fulfilment workflow (approve /
 -- reject / dispatch) from the Stripe payment status, so
 -- Module 1's checkout flow keeps working untouched.
+-- (This is the block whose absence caused the
+--  "Unknown column 'fulfillment_status'" error.)
 -- ---------------------------------------------------------
 ALTER TABLE orders
-  ADD COLUMN fulfillment_status ENUM('pending','approved','rejected','dispatched') NOT NULL DEFAULT 'pending' AFTER status,
-  ADD COLUMN rejection_reason VARCHAR(255) DEFAULT NULL AFTER fulfillment_status;
+  ADD COLUMN IF NOT EXISTS fulfillment_status ENUM('pending','approved','rejected','dispatched') NOT NULL DEFAULT 'pending' AFTER status,
+  ADD COLUMN IF NOT EXISTS rejection_reason VARCHAR(255) DEFAULT NULL AFTER fulfillment_status;
 
 -- ---------------------------------------------------------
 -- Appointments: let admin/staff assign a lead engineer/inspector
 -- ---------------------------------------------------------
 ALTER TABLE appointments
-  ADD COLUMN assigned_staff_id INT NULL AFTER user_id,
-  ADD CONSTRAINT fk_appt_staff FOREIGN KEY (assigned_staff_id) REFERENCES users(id) ON DELETE SET NULL;
+  ADD COLUMN IF NOT EXISTS assigned_staff_id INT NULL AFTER user_id;
+
+ALTER TABLE appointments
+  ADD CONSTRAINT IF NOT EXISTS fk_appt_staff
+  FOREIGN KEY (assigned_staff_id) REFERENCES users(id) ON DELETE SET NULL;
 
 -- ---------------------------------------------------------
 -- Staff tasks (Staff Management "Assign Task" modal)
 -- Can optionally link to a job_applications row (ATS screening)
 -- or an appointments row (field service), or stand alone.
 -- ---------------------------------------------------------
-CREATE TABLE staff_tasks (
+CREATE TABLE IF NOT EXISTS staff_tasks (
     id INT AUTO_INCREMENT PRIMARY KEY,
     staff_id INT NOT NULL,
     category ENUM('Field Service / Inspection','ATS Applicant Screening','Project Installation') NOT NULL,
@@ -61,7 +72,7 @@ CREATE TABLE staff_tasks (
 -- ---------------------------------------------------------
 -- Maintenance tickets (Inventory page "Log Maintenance")
 -- ---------------------------------------------------------
-CREATE TABLE maintenance_tickets (
+CREATE TABLE IF NOT EXISTS maintenance_tickets (
     id INT AUTO_INCREMENT PRIMARY KEY,
     product_id INT NULL,
     title VARCHAR(200) NOT NULL,
@@ -72,15 +83,22 @@ CREATE TABLE maintenance_tickets (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------
--- Seed a couple of staff/admin accounts + sample operational
--- data so the dashboard isn't empty on first login.
--- Default password for BOTH seeded accounts: Password123!
--- (hash below is password_hash('Password123!', PASSWORD_DEFAULT))
+-- Seed staff/admin accounts (only if the email isn't already there).
+-- Default password for ALL seeded accounts: Password123!
 -- CHANGE THESE before putting the site anywhere near production.
 -- ---------------------------------------------------------
-INSERT INTO users (name, email, password_hash, role) VALUES
-('Admin User', 'admin@kaiser.com', '$2y$10$P/vhCYYShdKuRB8J.99OqetPYNGvC2zqkXlBGFcImMNQ1ZeluMzN2', 'admin'),
-('Alex Smith', 'alex@kaiser.com', '$2y$10$P/vhCYYShdKuRB8J.99OqetPYNGvC2zqkXlBGFcImMNQ1ZeluMzN2', 'staff'),
-('John Doe', 'john@kaiser.com', '$2y$10$P/vhCYYShdKuRB8J.99OqetPYNGvC2zqkXlBGFcImMNQ1ZeluMzN2', 'staff'),
-('Sarah Jenkins', 'sarah@kaiser.com', '$2y$10$P/vhCYYShdKuRB8J.99OqetPYNGvC2zqkXlBGFcImMNQ1ZeluMzN2', 'staff'),
-('Mike Ross', 'mike@kaiser.com', '$2y$10$P/vhCYYShdKuRB8J.99OqetPYNGvC2zqkXlBGFcImMNQ1ZeluMzN2', 'staff');
+INSERT INTO users (name, email, password_hash, role)
+SELECT s.name, s.email, s.password_hash, s.role
+FROM (
+    SELECT 'Admin User'    AS name, 'admin@kaiser.com' AS email, '$2y$10$P/vhCYYShdKuRB8J.99OqetPYNGvC2zqkXlBGFcImMNQ1ZeluMzN2' AS password_hash, 'admin' AS role
+    UNION ALL SELECT 'Alex Smith',    'alex@kaiser.com',  '$2y$10$P/vhCYYShdKuRB8J.99OqetPYNGvC2zqkXlBGFcImMNQ1ZeluMzN2', 'staff'
+    UNION ALL SELECT 'John Doe',      'john@kaiser.com',  '$2y$10$P/vhCYYShdKuRB8J.99OqetPYNGvC2zqkXlBGFcImMNQ1ZeluMzN2', 'staff'
+    UNION ALL SELECT 'Sarah Jenkins', 'sarah@kaiser.com', '$2y$10$P/vhCYYShdKuRB8J.99OqetPYNGvC2zqkXlBGFcImMNQ1ZeluMzN2', 'staff'
+    UNION ALL SELECT 'Mike Ross',     'mike@kaiser.com',  '$2y$10$P/vhCYYShdKuRB8J.99OqetPYNGvC2zqkXlBGFcImMNQ1ZeluMzN2', 'staff'
+) AS s
+WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.email = s.email);
+
+-- ---------------------------------------------------------
+-- Quick check: this should list fulfillment_status and rejection_reason
+-- ---------------------------------------------------------
+SHOW COLUMNS FROM orders LIKE 'fulfillment_status';

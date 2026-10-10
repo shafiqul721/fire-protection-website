@@ -2,6 +2,17 @@
 require_once __DIR__ . '/includes/admin-auth.php';
 require_admin_login();
 
+// Make sure the Module 2 columns/tables exist (fixes "Unknown column 'fulfillment_status'")
+require_once __DIR__ . '/includes/ensure-schema.php';
+try {
+    ensure_admin_schema($pdo);
+} catch (PDOException $e) {
+    http_response_code(500);
+    die('<p style="font-family:sans-serif;padding:24px;">Database setup problem: '
+        . htmlspecialchars($e->getMessage())
+        . '<br><br>Import <code>module2_migration.sql</code> into the <code>kaiser_fire</code> database and reload.</p>');
+}
+
 $active_page = 'dashboard';
 $page_title = 'Dashboard';
 
@@ -36,8 +47,9 @@ $staffProgress = $pdo->query("
 ")->fetchAll();
 
 // ---- Pending appointments queue ----
+// client_email comes from users so the modal never depends on an appointments.email column
 $pendingAppts = $pdo->query("
-  SELECT a.*, u.name AS client_name FROM appointments a
+  SELECT a.*, u.name AS client_name, u.email AS client_email FROM appointments a
   JOIN users u ON u.id = a.user_id
   WHERE a.status = 'pending' ORDER BY a.created_at DESC LIMIT 5
 ")->fetchAll();
@@ -147,9 +159,9 @@ include __DIR__ . '/includes/admin-shell-open.php';
     <form method="POST" action="ajax/appointment-action.php">
       <input type="hidden" name="appointment_id" value="<?= $a['id'] ?>">
       <input type="hidden" name="redirect" value="dashboard.php">
-      <div class="mfield"><label>Client</label><div class="value-box"><?= htmlspecialchars($a['client_name']) ?> — <?= htmlspecialchars($a['email']) ?></div></div>
+      <div class="mfield"><label>Client</label><div class="value-box"><?= htmlspecialchars($a['client_name']) ?> — <?= htmlspecialchars($a['client_email']) ?></div></div>
       <div class="mfield"><label>Requested Service</label><div class="value-box"><?= htmlspecialchars($a['service_type']) ?></div></div>
-      <div class="mfield"><label>Client Notes</label><div class="value-box"><?= htmlspecialchars($a['comments'] ?: '—') ?></div></div>
+      <div class="mfield"><label>Client Notes</label><div class="value-box"><?= htmlspecialchars($a['comments'] ?? '') ?: '—' ?></div></div>
       <div class="mfield"><label>Assign Lead Engineer / Inspector</label>
         <select name="assigned_staff_id">
           <option value="">-- Unassigned --</option>

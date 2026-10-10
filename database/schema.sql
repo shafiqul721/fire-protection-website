@@ -2,7 +2,7 @@
 -- KAISER Fire Protection - Customer Webpage (Module 1)
 -- Database schema for XAMPP (MySQL / MariaDB)
 -- Import this via phpMyAdmin or:
---   mysql -u root -p < schema.sql
+--   mysql -u root -p < schema
 --
 -- This file is safe to import more than once:
 --   * every table uses CREATE TABLE IF NOT EXISTS
@@ -226,3 +226,6 @@ CREATE TABLE IF NOT EXISTS job_applications (
 -- Clean up the helper procedure
 -- ---------------------------------------------------------
 DROP PROCEDURE IF EXISTS add_column_if_missing;
+on VARCHAR(255) DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS stripe_session_id VARCHAR(255) DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS stripe_payment_intent_id VARCHAR(255) DEFAULT NULL;
