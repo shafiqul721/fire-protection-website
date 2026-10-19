@@ -90,7 +90,7 @@ include __DIR__ . '/includes/header.php';
         <div class="card-body">
           <h3><?= htmlspecialchars($s['title']) ?></h3>
           <p><?= htmlspecialchars($s['text']) ?></p>
-          <a href="login.php?redirect=<?= urlencode('product.php?service=' . $s['slug']) ?>" class="btn btn-outline btn-sm">See More</a>
+          <a href="product.php?service=<?= urlencode($s['slug']) ?>" class="btn btn-outline btn-sm">See More</a>
         </div>
       </div>
       <?php endforeach; ?>

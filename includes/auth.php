@@ -41,11 +41,15 @@ function current_user(): ?array {
 /**
  * Call at the top of any page that requires login.
  * Redirects to login.php, remembering where to send the user back to.
+ *
+ * Uses the full SITE_URL so it also works when called from a subfolder
+ * (e.g. stripe/create-checkout-session.php), where a plain "login.php"
+ * would point at a file that doesn't exist.
  */
 function require_login(): void {
     if (!is_logged_in()) {
         $redirect = urlencode($_SERVER['REQUEST_URI'] ?? 'home.php');
-        header('Location: login.php?redirect=' . $redirect);
+        header('Location: ' . SITE_URL . '/login.php?redirect=' . $redirect);
         exit;
     }
 }

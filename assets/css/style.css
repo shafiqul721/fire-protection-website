@@ -99,6 +99,7 @@ ul { padding: 0; margin: 0; list-style: none; }
 .btn-sm { padding: 9px 18px; font-size: 13px; }
 .btn-block { width: 100%; }
 .btn:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+.btn.is-disabled { opacity: .55; pointer-events: none; cursor: not-allowed; transform: none; }
 
 /* ---------- Top bar / Nav ---------- */
 .site-header {

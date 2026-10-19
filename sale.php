@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
-require_login();
+// Browsing and adding to cart is open to everyone; login is only required at checkout.
 require_once __DIR__ . '/includes/cart.php';
 
 $products = $pdo->query('SELECT * FROM products ORDER BY category, name')->fetchAll();
@@ -15,7 +15,8 @@ foreach ($products as $p) {
     $categories[$cat]++;
 }
 
-$nav_mode = 'full';
+$logged_in = is_logged_in();
+$nav_mode = $logged_in ? 'full' : 'public';
 $active_page = 'services';
 $page_title = 'Fire Equipment Supply & Sales';
 include __DIR__ . '/includes/head.php';
@@ -25,7 +26,7 @@ include __DIR__ . '/includes/header.php';
 <div class="breadcrumb-bar">
   <div class="container">
     <h1>Purchase</h1>
-    <div class="breadcrumb"><a href="home.php">Home</a><span class="sep">/</span><a href="product.php">Service</a><span class="sep">/</span>Fire Equipment Supply &amp; Sales</div>
+    <div class="breadcrumb"><a href="<?= $logged_in ? 'home.php' : 'index.php' ?>">Home</a><span class="sep">/</span><a href="product.php">Service</a><span class="sep">/</span>Fire Equipment Supply &amp; Sales</div>
   </div>
 </div>
 
@@ -104,9 +105,15 @@ include __DIR__ . '/includes/header.php';
         <div><span>Service Tax (SST)</span><span>RM <span id="sumTax"><?= number_format($cart['tax'], 2) ?></span></span></div>
         <div class="grand"><span>Total</span><span>RM <span id="sumTotal"><?= number_format($cart['total'], 2) ?></span></span></div>
       </div>
+      <?php if ($logged_in): ?>
       <form action="stripe/create-checkout-session.php" method="POST">
         <button type="submit" class="btn btn-primary btn-block" id="payBtn" style="margin-top:16px;" <?= empty($cart['items']) ? 'disabled' : '' ?>>Pay with Stripe</button>
       </form>
+      <?php else: ?>
+      <!-- Guests can fill a cart, but must sign in to check out. Cart is kept in the session and survives login. -->
+      <a href="login.php?redirect=<?= urlencode('sale.php') ?>" class="btn btn-primary btn-block <?= empty($cart['items']) ? 'is-disabled' : '' ?>" id="loginToPayBtn" style="margin-top:16px;" <?= empty($cart['items']) ? 'aria-disabled="true" tabindex="-1"' : '' ?>>Log in to Pay</a>
+      <p class="cart-login-note" style="font-size:12px; text-align:center; margin-top:8px; opacity:.7;">You'll need an account to complete your purchase.</p>
+      <?php endif; ?>
     </div>
   </div>
 </section>
@@ -174,4 +181,4 @@ include __DIR__ . '/includes/header.php';
   });
 </script>
 </body>
-</html> 
+</html>
