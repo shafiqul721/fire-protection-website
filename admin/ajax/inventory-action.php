@@ -39,7 +39,7 @@ if ($action === 'add_item') {
     $description = trim($_POST['description'] ?? '');
     $price = (float) ($_POST['price'] ?? 0);
     $stock = (int) ($_POST['stock'] ?? 0);
-    $reorderLevel = (int) ($_POST['reorder_level'] ?? 5);
+    $reorderLevel = 5; // fixed default (field removed from the form); only drives the Low badge
 
     if ($name !== '' && $categoryId) {
         [$imgPath, $imgErr] = save_product_image($_FILES['image'] ?? null);
@@ -61,7 +61,6 @@ if ($action === 'add_item') {
     $description = trim($_POST['description'] ?? '');
     $price = max(0, (float) ($_POST['price'] ?? 0));
     $stock = max(0, (int) ($_POST['stock'] ?? 0));
-    $reorderLevel = max(0, (int) ($_POST['reorder_level'] ?? 5));
 
     $cur = $pdo->prepare('SELECT image FROM products WHERE id = ?');
     $cur->execute([$productId]);
@@ -82,8 +81,8 @@ if ($action === 'add_item') {
                 delete_product_image($imagePath);
                 $imagePath = null;
             }
-            $pdo->prepare('UPDATE products SET name=?, category_id=?, description=?, price=?, stock=?, reorder_level=?, image=? WHERE id=?')
-                ->execute([$name, $categoryId, $description, $price, $stock, $reorderLevel, $imagePath, $productId]);
+            $pdo->prepare('UPDATE products SET name=?, category_id=?, description=?, price=?, stock=?, image=? WHERE id=?')
+                ->execute([$name, $categoryId, $description, $price, $stock, $imagePath, $productId]);
             admin_flash_set('success', 'Item updated.');
         }
     }
@@ -208,5 +207,5 @@ if ($action === 'add_item') {
     }
 }
 
-header('Location: ' . $redirect);
+header('Location: ../' . ltrim(str_replace('..', '', $redirect), '/')); // handlers live in admin/ajax/, pages in admin/
 exit;

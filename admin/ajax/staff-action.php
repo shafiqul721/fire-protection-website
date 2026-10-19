@@ -24,7 +24,35 @@ if ($action === 'add_staff') {
     } else {
         admin_flash_set('error', 'Please fill in all fields (password min. 6 characters).');
     }
+} elseif ($action === 'remove_staff') {
+    require_admin_role(); // only full Admin accounts may remove staff
+
+    $targetId = (int) ($_POST['staff_id'] ?? 0);
+    $me = current_admin();
+
+    if ($targetId === (int) $me['id']) {
+        admin_flash_set('error', 'You cannot remove your own account.');
+    } else {
+        $stmt = $pdo->prepare("SELECT role FROM users WHERE id = ?");
+        $stmt->execute([$targetId]);
+        $target = $stmt->fetch();
+
+        if (!$target) {
+            admin_flash_set('error', 'Account not found.');
+        } elseif ($target['role'] === 'admin') {
+            $adminCount = (int) $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'admin'")->fetchColumn();
+            if ($adminCount <= 1) {
+                admin_flash_set('error', 'Cannot remove the last remaining Admin account.');
+            } else {
+                $pdo->prepare('DELETE FROM users WHERE id = ?')->execute([$targetId]);
+                admin_flash_set('success', 'Account removed.');
+            }
+        } else {
+            $pdo->prepare('DELETE FROM users WHERE id = ?')->execute([$targetId]);
+            admin_flash_set('success', 'Staff account removed.');
+        }
+    }
 }
 
-header('Location: ' . $redirect);
+header('Location: ../' . ltrim(str_replace('..', '', $redirect), '/')); // handlers live in admin/ajax/, pages in admin/
 exit;

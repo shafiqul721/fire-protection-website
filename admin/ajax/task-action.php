@@ -14,7 +14,10 @@ if ($action === 'assign') {
     $priority = in_array($_POST['priority'] ?? '', ['Low', 'Medium', 'High'], true) ? $_POST['priority'] : 'Medium';
     $applicationId = !empty($_POST['related_application_id']) ? (int) $_POST['related_application_id'] : null;
 
-    if ($staffId && $title !== '') {
+    $dueTs = $dueAt ? strtotime($dueAt) : false;
+    if ($dueAt && ($dueTs === false || $dueTs < time() - 60)) {
+        admin_flash_set('error', 'The due date has already passed. Please choose a date and time in the future.');
+    } elseif ($staffId && $title !== '') {
         $stmt = $pdo->prepare('INSERT INTO staff_tasks (staff_id, category, title, notes, related_application_id, due_at, priority) VALUES (?,?,?,?,?,?,?)');
         $stmt->execute([$staffId, $category, $title, $notes, $applicationId, $dueAt ?: null, $priority]);
         admin_flash_set('success', 'Task assigned.');
@@ -25,8 +28,8 @@ if ($action === 'assign') {
     $status = $progress >= 100 ? 'completed' : ($progress > 0 ? 'in_progress' : 'assigned');
     $stmt = $pdo->prepare('UPDATE staff_tasks SET progress = ?, status = ? WHERE id = ?');
     $stmt->execute([$progress, $status, $taskId]);
-    admin_flash_set('success', 'Task progress updated.');
+    admin_flash_set('success', $status === 'completed' ? 'Task marked as completed.' : 'Task progress updated.');
 }
 
-header('Location: ' . $redirect);
+header('Location: ../' . ltrim(str_replace('..', '', $redirect), '/')); // handlers live in admin/ajax/, pages in admin/
 exit;

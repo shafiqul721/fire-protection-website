@@ -189,7 +189,6 @@ include __DIR__ . '/includes/admin-shell-open.php';
         <div class="mfield"><label>Photo (optional)</label><?= img_drop_field('add-img') ?></div>
         <div class="mfield"><label>Price (RM)</label><input type="number" step="0.01" min="0" name="price" required></div>
         <div class="mfield"><label>Starting Stock</label><input type="number" min="0" name="stock" value="0" required></div>
-        <div class="mfield"><label>Reorder Level</label><input type="number" min="0" name="reorder_level" value="5" required></div>
         <div class="modal-actions">
           <button type="button" class="abtn" data-modal-close>Cancel</button>
           <button type="submit" class="abtn abtn-primary">Add Item</button>
@@ -327,7 +326,6 @@ document.getElementById('confirm-delete-log-btn').addEventListener('click', func
       <div class="mfield"><label>Description</label><textarea name="description" id="edit-description" rows="3"></textarea></div>
       <div class="mfield"><label>Price (RM)</label><input type="number" step="0.01" min="0" name="price" id="edit-price" required></div>
       <div class="mfield"><label>Stock</label><input type="number" min="0" name="stock" id="edit-stock" required></div>
-      <div class="mfield"><label>Reorder Level</label><input type="number" min="0" name="reorder_level" id="edit-reorder" required></div>
       <div class="modal-actions">
         <button type="button" class="abtn" data-modal-close>Cancel</button>
         <button type="submit" class="abtn abtn-primary">Save Changes</button>
@@ -412,7 +410,6 @@ document.getElementById('confirm-delete-log-btn').addEventListener('click', func
     document.getElementById('edit-description').value = p.description || '';
     document.getElementById('edit-price').value = p.price;
     document.getElementById('edit-stock').value = p.stock;
-    document.getElementById('edit-reorder').value = p.reorder_level;
     document.getElementById('edit-img').value = ''; rmFlag.value = '0';
     setPreview(document.getElementById('edit-img-zone'), p.image);
     rmBtn.style.display = p.image ? '' : 'none';

@@ -14,5 +14,5 @@ if ($id && in_array($action, ['confirm', 'decline'], true)) {
     admin_flash_set('success', $action === 'confirm' ? 'Appointment confirmed and staff notified.' : 'Appointment declined.');
 }
 
-header('Location: ' . $redirect);
+header('Location: ../' . ltrim(str_replace('..', '', $redirect), '/')); // handlers live in admin/ajax/, pages in admin/
 exit;
