@@ -3,14 +3,31 @@ require_once __DIR__ . '/includes/auth.php';
 // Browsing and adding to cart is open to everyone; login is only required at checkout.
 require_once __DIR__ . '/includes/cart.php';
 
-$products = $pdo->query('SELECT * FROM products ORDER BY category, name')->fetchAll();
+// Products added in the admin Inventory page keep their category in categories/products.category_id.
+// Use that when it exists, otherwise fall back to the old text "category" column.
+$hasCatTable = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'categories'")->fetchColumn() > 0;
+$hasCatId = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'products' AND COLUMN_NAME = 'category_id'")->fetchColumn() > 0;
+if ($hasCatTable && $hasCatId) {
+    $products = $pdo->query("SELECT p.*, COALESCE(c.name, 'General') AS category_name FROM products p LEFT JOIN categories c ON c.id = p.category_id ORDER BY category_name, p.name")->fetchAll();
+} else {
+    $products = $pdo->query('SELECT *, category AS category_name FROM products ORDER BY category, name')->fetchAll();
+}
 $cart = cart_summary($pdo);
+
+// Photo path: admin uploads are saved as "uploads/products/xxx.jpg", older images are just a file name.
+if (!function_exists('shop_image_src')) {
+    function shop_image_src($img): string {
+        $img = trim((string) $img);
+        if ($img === '') return '';
+        return strpos($img, '/') !== false ? $img : 'assets/images/products/' . $img;
+    }
+}
 
 // Build the category list (in first-seen order) with a running count per category,
 // so the nav bar badges always match what's actually in the grid.
 $categories = [];
 foreach ($products as $p) {
-    $cat = $p['category'] ?: 'General';
+    $cat = $p['category_name'] ?: 'General';
     if (!isset($categories[$cat])) { $categories[$cat] = 0; }
     $categories[$cat]++;
 }
@@ -58,12 +75,20 @@ include __DIR__ . '/includes/header.php';
     <div>
       <div class="product-grid" id="productGrid">
       <?php foreach ($products as $p): ?>
-        <div class="product-card" data-category="<?= htmlspecialchars($p['category']) ?>" data-name="<?= htmlspecialchars(mb_strtolower($p['name'])) ?>">
+        <?php $imgSrc = shop_image_src($p['image'] ?? ''); $desc = trim((string) ($p['description'] ?? '')); ?>
+        <div class="product-card" data-category="<?= htmlspecialchars($p['category_name'] ?: 'General') ?>" data-name="<?= htmlspecialchars(mb_strtolower($p['name'])) ?>">
           <div class="card-media">
-            <img src="assets/images/products/<?= htmlspecialchars($p['image']) ?>" alt="<?= htmlspecialchars($p['name']) ?>">
+            <?php if ($imgSrc !== ''): ?>
+              <img src="<?= htmlspecialchars($imgSrc) ?>" alt="<?= htmlspecialchars($p['name']) ?>">
+            <?php else: ?>
+              <div class="img-placeholder" style="min-height:0; height:100%; border-radius:0;">No photo</div>
+            <?php endif; ?>
           </div>
           <div class="card-body">
             <h4><?= htmlspecialchars($p['name']) ?></h4>
+            <?php if ($desc !== ''): ?>
+              <p title="<?= htmlspecialchars($desc, ENT_QUOTES) ?>" style="font-size:13px; line-height:1.5; color:var(--color-text-muted); margin:0 0 10px; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;"><?= htmlspecialchars($desc) ?></p>
+            <?php endif; ?>
             <div class="price">RM <?= number_format($p['price'], 2) ?></div>
             <button class="btn btn-outline btn-sm btn-block js-add-cart" data-id="<?= $p['id'] ?>" <?= $p['stock'] < 1 ? 'disabled' : '' ?>>
               <?= $p['stock'] < 1 ? 'Out of Stock' : 'Add' ?>
@@ -86,7 +111,7 @@ include __DIR__ . '/includes/header.php';
         <?php else: foreach ($cart['items'] as $item): ?>
           <div class="cart-item" data-id="<?= $item['id'] ?>">
             <div class="thumb">
-              <img src="assets/images/products/<?= htmlspecialchars($item['image']) ?>" alt="<?= htmlspecialchars($item['name']) ?>">
+              <?php if (shop_image_src($item['image'] ?? '') !== ''): ?><img src="<?= htmlspecialchars(shop_image_src($item['image'])) ?>" alt="<?= htmlspecialchars($item['name']) ?>"><?php endif; ?>
             </div>
             <div class="info">
               <div class="name"><?= htmlspecialchars($item['name']) ?></div>
