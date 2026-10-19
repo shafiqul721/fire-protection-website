@@ -35,7 +35,12 @@ function stock_status(array $p): array {
 }
 
 function product_img_url(?string $path): ?string {
-    return $path ? '../' . htmlspecialchars($path) : null;
+    $path = trim((string) $path);
+    if ($path === '') return null;
+    // Photos uploaded from this page are stored as "uploads/products/xxx.jpg".
+    // The original shop products only store a file name; those images live in assets/images/products/.
+    if (strpos($path, '/') === false) $path = 'assets/images/products/' . $path;
+    return '../' . htmlspecialchars($path);
 }
 
 // Renders a drag-and-drop image field (the file input covers the zone, so dropping a file on it works natively)
