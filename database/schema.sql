@@ -154,6 +154,11 @@ UPDATE products SET category = 'Suppression Systems'
 -- refund_status tracks the refund itself separately from the order's
 -- status: a cancelled order's refund may still be "processing" for
 -- several business days before it's actually "completed".
+--
+-- Cancellation is a REQUEST workflow: the customer submits a mandatory
+-- reason (cancel_reason, cancel_status = 'requested'); an admin then
+-- approves (refund issued) or rejects (cancel_reject_reason). Approval is
+-- only allowed while the order has not been delivered.
 -- ---------------------------------------------------------
 CREATE TABLE IF NOT EXISTS orders (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -168,6 +173,9 @@ CREATE TABLE IF NOT EXISTS orders (
     stripe_session_id VARCHAR(255) DEFAULT NULL,
     stripe_payment_intent_id VARCHAR(255) DEFAULT NULL,
     cancel_reason VARCHAR(255) DEFAULT NULL,
+    cancel_status ENUM('none','requested','approved','rejected') NOT NULL DEFAULT 'none',
+    cancel_requested_at DATETIME DEFAULT NULL,
+    cancel_reject_reason VARCHAR(255) DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
@@ -208,6 +216,12 @@ CALL add_column_if_missing('orders', 'cancel_reason', 'VARCHAR(255) DEFAULT NULL
 CALL add_column_if_missing('orders', 'stripe_session_id', 'VARCHAR(255) DEFAULT NULL');
 CALL add_column_if_missing('orders', 'stripe_payment_intent_id', 'VARCHAR(255) DEFAULT NULL');
 
+-- Cancellation REQUEST workflow (customer asks -> admin approves/rejects).
+-- cancel_reason (above) holds the customer's mandatory reason.
+CALL add_column_if_missing('orders', 'cancel_status', 'ENUM(''none'',''requested'',''approved'',''rejected'') NOT NULL DEFAULT ''none''');
+CALL add_column_if_missing('orders', 'cancel_requested_at', 'DATETIME DEFAULT NULL');
+CALL add_column_if_missing('orders', 'cancel_reject_reason', 'VARCHAR(255) DEFAULT NULL');
+
 -- ---------------------------------------------------------
 -- Job applications
 -- ---------------------------------------------------------
@@ -226,6 +240,3 @@ CREATE TABLE IF NOT EXISTS job_applications (
 -- Clean up the helper procedure
 -- ---------------------------------------------------------
 DROP PROCEDURE IF EXISTS add_column_if_missing;
-on VARCHAR(255) DEFAULT NULL,
-  ADD COLUMN IF NOT EXISTS stripe_session_id VARCHAR(255) DEFAULT NULL,
-  ADD COLUMN IF NOT EXISTS stripe_payment_intent_id VARCHAR(255) DEFAULT NULL;

@@ -46,6 +46,9 @@ include __DIR__ . '/includes/header.php';
             </div>
             <div class="order-history-status">
               <span class="status-pill status-<?= htmlspecialchars($order['status']) ?>"><?= $statusLabels[$order['status']] ?? ucfirst($order['status']) ?></span>
+              <?php if (($order['cancel_status'] ?? 'none') === 'requested'): ?>
+                <span class="status-pill status-pending">Cancellation Requested</span>
+              <?php endif; ?>
               <?php if (!empty($order['refund_status']) && $order['refund_status'] !== 'none'): ?>
                 <span class="status-pill status-refund-<?= htmlspecialchars($order['refund_status']) ?>">
                   <?= $refundLabels[$order['refund_status']] ?? ucfirst($order['refund_status']) ?>

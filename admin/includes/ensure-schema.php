@@ -41,6 +41,13 @@ function ensure_admin_schema(PDO $pdo): void {
         "ENUM('pending','approved','rejected','dispatched') NOT NULL DEFAULT 'pending'");
     schema_add_column($pdo, 'orders', 'rejection_reason', "VARCHAR(255) DEFAULT NULL");
 
+    // cancellation request workflow (customer requests, admin approves/rejects)
+    schema_add_column($pdo, 'orders', 'cancel_reason', "VARCHAR(255) DEFAULT NULL");
+    schema_add_column($pdo, 'orders', 'cancel_status',
+        "ENUM('none','requested','approved','rejected') NOT NULL DEFAULT 'none'");
+    schema_add_column($pdo, 'orders', 'cancel_requested_at', "DATETIME DEFAULT NULL");
+    schema_add_column($pdo, 'orders', 'cancel_reject_reason', "VARCHAR(255) DEFAULT NULL");
+
     // appointments
     schema_add_column($pdo, 'appointments', 'assigned_staff_id', "INT NULL");
 

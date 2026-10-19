@@ -1,10 +1,13 @@
 <?php
 require_once __DIR__ . '/includes/admin-auth.php';
+require_once __DIR__ . '/includes/ensure-schema.php';
 require_admin_login();
+ensure_admin_schema($pdo);
 
 $active_page = 'sales';
 $page_title = 'Sales & Order';
 $successMsg = admin_flash_get('success');
+$errorMsg = admin_flash_get('error');
 
 $monthRevenue = (float) $pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE status='paid' AND MONTH(created_at)=MONTH(CURDATE()) AND YEAR(created_at)=YEAR(CURDATE())")->fetchColumn();
 $pendingCount = (int) $pdo->query("SELECT COUNT(*) FROM orders WHERE fulfillment_status='pending' AND status='paid'")->fetchColumn();
@@ -41,6 +44,7 @@ $countAll = count($orders);
 $countPending = count(array_filter($orders, fn($o) => $o['fulfillment_status'] === 'pending'));
 $countApproved = count(array_filter($orders, fn($o) => in_array($o['fulfillment_status'], ['approved', 'dispatched'], true)));
 $countRejected = count(array_filter($orders, fn($o) => $o['fulfillment_status'] === 'rejected'));
+$countCancelReq = count(array_filter($orders, fn($o) => ($o['cancel_status'] ?? 'none') === 'requested'));
 
 include __DIR__ . '/includes/admin-head.php';
 include __DIR__ . '/includes/admin-shell-open.php';
@@ -52,6 +56,7 @@ include __DIR__ . '/includes/admin-shell-open.php';
 </div>
 
 <?php if ($successMsg): ?><div class="alert alert-success"><?= htmlspecialchars($successMsg) ?></div><?php endif; ?>
+<?php if ($errorMsg): ?><div class="alert alert-error"><?= htmlspecialchars($errorMsg) ?></div><?php endif; ?>
 
 <div class="stat-row">
   <div class="stat-card"><h3>Monthly Revenue</h3><div class="big">RM <?= number_format($monthRevenue, 2) ?></div></div>
@@ -91,13 +96,18 @@ include __DIR__ . '/includes/admin-shell-open.php';
     <span class="filter-chip" data-filter-value="pending">PENDING (<?= $countPending ?>)</span>
     <span class="filter-chip" data-filter-value="approved">APPROVED (<?= $countApproved ?>)</span>
     <span class="filter-chip" data-filter-value="rejected">REJECTED (<?= $countRejected ?>)</span>
+    <span class="filter-chip" data-filter-value="cancelreq">CANCEL REQUESTS (<?= $countCancelReq ?>)</span>
     <input type="search" placeholder="Search Order ID or Customer..." data-search-target="#orders-table tbody tr">
   </div>
   <table id="orders-table">
     <tr><th>Order ID</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th><th></th></tr>
     <tbody>
     <?php foreach ($orders as $o):
-      $filterStatus = in_array($o['fulfillment_status'], ['approved', 'dispatched'], true) ? 'approved' : $o['fulfillment_status'];
+      $cancelStatus = $o['cancel_status'] ?? 'none';
+      $isCancelled = $o['status'] === 'cancelled';
+      $filterStatus = $cancelStatus === 'requested' ? 'cancelreq'
+        : ($isCancelled ? 'cancelled'
+        : (in_array($o['fulfillment_status'], ['approved', 'dispatched'], true) ? 'approved' : $o['fulfillment_status']));
       $paymentLabel = $o['status'] === 'paid' ? 'Paid (Stripe)' : ucfirst($o['status']);
     ?>
       <tr data-status="<?= $filterStatus ?>">
@@ -106,9 +116,18 @@ include __DIR__ . '/includes/admin-shell-open.php';
         <td><?= htmlspecialchars($o['items_summary'] ?: '—') ?></td>
         <td>RM <?= number_format($o['total'], 2) ?></td>
         <td><?= htmlspecialchars($paymentLabel) ?></td>
-        <td><span class="status-pill status-<?= $o['fulfillment_status'] ?>"><?= ucfirst($o['fulfillment_status']) ?></span></td>
         <td>
-          <?php if ($o['fulfillment_status'] === 'pending'): ?>
+          <?php if ($isCancelled): ?>
+            <span class="status-pill status-cancelled">Cancelled</span>
+          <?php else: ?>
+            <span class="status-pill status-<?= $o['fulfillment_status'] ?>"><?= ucfirst($o['fulfillment_status']) ?></span>
+          <?php endif; ?>
+          <?php if ($cancelStatus === 'requested'): ?><span class="status-pill status-pending">Cancel requested</span><?php endif; ?>
+        </td>
+        <td>
+          <?php if ($cancelStatus === 'requested'): ?>
+            <button class="abtn abtn-sm abtn-primary" data-modal-open="order-<?= $o['id'] ?>">Review Cancellation</button>
+          <?php elseif ($o['fulfillment_status'] === 'pending' && !$isCancelled): ?>
             <button class="abtn abtn-sm" data-modal-open="order-<?= $o['id'] ?>">Review</button>
           <?php else: ?>
             <button class="abtn abtn-sm" data-modal-open="order-<?= $o['id'] ?>">Details</button>
@@ -122,7 +141,11 @@ include __DIR__ . '/includes/admin-shell-open.php';
 
 <?php include __DIR__ . '/includes/admin-shell-close.php'; ?>
 
-<?php foreach ($orders as $o): ?>
+<?php foreach ($orders as $o):
+  $cancelStatus = $o['cancel_status'] ?? 'none';
+  $isCancelled = $o['status'] === 'cancelled';
+  $isDelivered = ($o['delivery_status'] ?? '') === 'delivered';
+?>
 <div class="modal-overlay" id="modal-order-<?= $o['id'] ?>">
   <div class="admin-modal">
     <div class="modal-head"><h3>Review Order #ORD-<?= str_pad($o['id'], 4, '0', STR_PAD_LEFT) ?></h3><button class="modal-close" data-modal-close><?= admin_icon('x', 16) ?></button></div>
@@ -130,8 +153,33 @@ include __DIR__ . '/includes/admin-shell-open.php';
     <div class="mfield"><label>Items Ordered</label><div class="value-box"><?= htmlspecialchars($o['items_summary'] ?: '—') ?><br>Delivery: RM <?= number_format($o['delivery_fee'], 2) ?> &nbsp; Tax: RM <?= number_format($o['tax'], 2) ?> &nbsp; <strong>Total: RM <?= number_format($o['total'], 2) ?></strong></div></div>
     <div class="mfield"><label>Payment Verification</label><div class="value-box"><?= $o['status'] === 'paid' ? 'Verified — Stripe session ' . htmlspecialchars($o['stripe_session_id'] ?? '') : ucfirst($o['status']) ?></div></div>
     <div class="mfield"><label>Current Status</label><div class="value-box"><span class="status-pill status-<?= $o['fulfillment_status'] ?>"><?= ucfirst($o['fulfillment_status']) ?></span><?= $o['rejection_reason'] ? ' — ' . htmlspecialchars($o['rejection_reason']) : '' ?></div></div>
+    <div class="mfield"><label>Delivery</label><div class="value-box"><?= htmlspecialchars(ucwords(str_replace('_', ' ', $o['delivery_status'] ?? 'processing'))) ?></div></div>
 
-    <?php if ($o['fulfillment_status'] === 'pending'): ?>
+    <?php if ($cancelStatus === 'requested'): ?>
+      <div class="mfield"><label>Customer's Cancellation Request<?= !empty($o['cancel_requested_at']) ? ' · ' . date('M j, Y g:i A', strtotime($o['cancel_requested_at'])) : '' ?></label>
+        <div class="value-box"><?= htmlspecialchars($o['cancel_reason'] ?? '—') ?></div></div>
+      <form method="POST" action="ajax/order-action.php">
+        <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
+        <input type="hidden" name="redirect" value="sales.php">
+        <?php if ($isDelivered): ?>
+          <div class="alert alert-error" style="margin:10px 0;">This order has already been <strong>delivered</strong>, so the cancellation cannot be approved. You can only decline it.</div>
+        <?php else: ?>
+          <p class="form-note" style="margin:10px 0;">Approving will immediately refund RM <?= number_format($o['total'], 2) ?> to the customer via Stripe. Allowed only because the item has not been delivered.</p>
+        <?php endif; ?>
+        <div class="mfield"><label>Reason for declining (required if declining — the customer will see it)</label>
+          <input type="text" name="cancel_reject_reason" id="cancel-reject-<?= $o['id'] ?>" maxlength="255" placeholder="e.g. Item already dispatched and out for delivery">
+        </div>
+        <div class="modal-actions">
+          <button type="submit" name="action" value="reject_cancel" class="abtn abtn-danger" onclick="return confirmDeclineCancel(<?= $o['id'] ?>)">Decline Request</button>
+          <button type="submit" name="action" value="approve_cancel" class="abtn abtn-primary" <?= $isDelivered ? 'disabled title="Already delivered"' : 'onclick="return confirm(\'Approve this cancellation and refund RM ' . number_format($o['total'], 2) . ' via Stripe?\')"' ?>>Approve &amp; Refund</button>
+        </div>
+      </form>
+    <?php elseif ($isCancelled): ?>
+      <div class="mfield"><label>Cancellation</label><div class="value-box">Approved — refund <?= htmlspecialchars($o['refund_status'] ?? 'processing') ?>. Customer's reason: <?= htmlspecialchars($o['cancel_reason'] ?? '—') ?></div></div>
+    <?php elseif ($o['fulfillment_status'] === 'pending'): ?>
+      <?php if ($cancelStatus === 'rejected'): ?>
+        <div class="mfield"><label>Cancellation</label><div class="value-box">A previous cancellation request was declined: <?= htmlspecialchars($o['cancel_reject_reason'] ?? '—') ?></div></div>
+      <?php endif; ?>
       <form method="POST" action="ajax/order-action.php" id="order-form-<?= $o['id'] ?>">
         <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
         <input type="hidden" name="redirect" value="sales.php">
@@ -160,6 +208,12 @@ include __DIR__ . '/includes/admin-shell-open.php';
         <input type="hidden" name="redirect" value="sales.php">
         <div class="modal-actions"><button type="submit" name="action" value="dispatch" class="abtn abtn-primary">Mark Dispatched</button></div>
       </form>
+    <?php elseif ($o['fulfillment_status'] === 'dispatched' && !$isDelivered): ?>
+      <form method="POST" action="ajax/order-action.php" onsubmit="return confirm('Mark as delivered? After this, the customer can no longer cancel.');">
+        <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
+        <input type="hidden" name="redirect" value="sales.php">
+        <div class="modal-actions"><button type="submit" name="action" value="deliver" class="abtn abtn-primary">Mark Delivered</button></div>
+      </form>
     <?php elseif ($o['fulfillment_status'] === 'rejected' && $isAdmin): ?>
       <form method="POST" action="ajax/order-action.php" onsubmit="return confirm('Permanently delete this order? This cannot be undone.');">
         <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
@@ -173,6 +227,15 @@ include __DIR__ . '/includes/admin-shell-open.php';
 <?php endforeach; ?>
 
 <script>
+function confirmDeclineCancel(orderId) {
+  const text = document.getElementById('cancel-reject-' + orderId);
+  if (text.value.trim().length < 10) {
+    alert('Please give the customer a clear reason (at least 10 characters) for declining.');
+    text.focus();
+    return false;
+  }
+  return confirm('Decline this cancellation request? The customer will see your reason.');
+}
 function confirmReject(orderId) {
   const text = document.getElementById('reason-text-' + orderId);
   if (!text.value.trim()) {
