@@ -2,6 +2,15 @@
 require_once __DIR__ . '/includes/admin-auth.php';
 require_admin_login();
 
+// Make sure categories / category_id / reorder_level exist (prevents PHP warnings leaking into the page)
+require_once __DIR__ . '/includes/ensure-schema.php';
+try {
+    ensure_admin_schema($pdo);
+} catch (PDOException $e) {
+    http_response_code(500);
+    die('<p style="font-family:sans-serif;padding:24px;">Database setup problem: ' . htmlspecialchars($e->getMessage()) . '</p>');
+}
+
 $active_page = 'inventory';
 $page_title = 'Maintenance & Inventory';
 $successMsg = admin_flash_get('success');
@@ -29,7 +38,7 @@ $tickets = $pdo->query("
 ")->fetchAll();
 
 function stock_status(array $p): array {
-    $status = $p['stock'] == 0 ? 'out' : ($p['stock'] <= $p['reorder_level'] ? 'low' : 'ok');
+    $status = $p['stock'] == 0 ? 'out' : ($p['stock'] <= ($p['reorder_level'] ?? 5) ? 'low' : 'ok');
     $label = ['out' => 'Out', 'low' => 'Low', 'ok' => 'OK'][$status];
     return [$status, $label];
 }
@@ -123,9 +132,9 @@ include __DIR__ . '/includes/admin-shell-open.php';
               <div class="inv-card-actions">
                 <button type="button" class="abtn abtn-sm abtn-primary" data-modal-open="edit-item"
                         data-product="<?= htmlspecialchars(json_encode([
-                          'id' => (int)$p['id'], 'name' => $p['name'], 'category_id' => $p['category_id'],
+                          'id' => (int)$p['id'], 'name' => $p['name'], 'category_id' => $p['category_id'] ?? null,
                           'description' => $p['description'] ?? '', 'price' => $p['price'], 'stock' => (int)$p['stock'],
-                          'reorder_level' => (int)$p['reorder_level'], 'image' => $img
+                          'reorder_level' => (int)($p['reorder_level'] ?? 5), 'image' => $img
                         ]), ENT_QUOTES) ?>">Edit</button>
                 <button type="button" class="abtn abtn-sm" data-modal-open="qty-<?= $p['id'] ?>">Update Qty</button>
                 <form method="POST" action="ajax/inventory-action.php" style="display:inline;" id="remove-form-<?= $p['id'] ?>">

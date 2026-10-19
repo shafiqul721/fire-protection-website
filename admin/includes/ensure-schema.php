@@ -36,6 +36,27 @@ function ensure_admin_schema(PDO $pdo): void {
     schema_add_column($pdo, 'products', 'category', "VARCHAR(100) NOT NULL DEFAULT 'General'");
     schema_add_column($pdo, 'products', 'reorder_level', "INT NOT NULL DEFAULT 5");
 
+    // categories table + products.category_id (the Inventory page groups items by these)
+    if (!schema_table_exists($pdo, 'categories')) {
+        $pdo->exec("CREATE TABLE categories (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(100) NOT NULL UNIQUE,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB");
+    }
+    $needsCategoryBackfill = schema_table_exists($pdo, 'products')
+        && !schema_column_exists($pdo, 'products', 'category_id');
+    schema_add_column($pdo, 'products', 'category_id', "INT NULL DEFAULT NULL");
+    if ($needsCategoryBackfill && schema_column_exists($pdo, 'products', 'category')) {
+        // one-time: turn the old text column into real categories and link each product
+        $pdo->exec("INSERT INTO categories (name)
+            SELECT DISTINCT TRIM(p.category) FROM products p
+            WHERE p.category IS NOT NULL AND TRIM(p.category) <> ''
+              AND NOT EXISTS (SELECT 1 FROM categories c WHERE c.name = TRIM(p.category))");
+        $pdo->exec("UPDATE products p JOIN categories c ON c.name = TRIM(p.category)
+            SET p.category_id = c.id WHERE p.category_id IS NULL");
+    }
+
     // orders (the columns that caused the fatal error)
     schema_add_column($pdo, 'orders', 'fulfillment_status',
         "ENUM('pending','approved','rejected','dispatched') NOT NULL DEFAULT 'pending'");
@@ -82,4 +103,8 @@ function ensure_admin_schema(PDO $pdo): void {
             FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL
         ) ENGINE=InnoDB");
     }
+
+    // stock-update log columns used by Inventory > Update Qty
+    schema_add_column($pdo, 'maintenance_tickets', 'updated_by_id', "INT NULL");
+    schema_add_column($pdo, 'maintenance_tickets', 'updated_by_name', "VARCHAR(150) NULL");
 }
