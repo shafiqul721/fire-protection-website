@@ -1,3 +1,8 @@
+<?php
+// WhatsApp link built from SITE_PHONE (digits only, e.g. +6.019.351.0880 -> 60193510880)
+$whatsapp_number = preg_replace('/\D/', '', SITE_PHONE);
+$whatsapp_link = 'https://wa.me/' . $whatsapp_number . '?text=' . rawurlencode('Hello ' . SITE_NAME . ', I would like to enquire about your services.');
+?>
 <footer class="site-footer" id="footer">
   <div class="container footer-grid">
     <div class="footer-brand">
@@ -11,9 +16,9 @@
     <div class="footer-services">
       <h4>Services</h4>
       <ul>
-        <li><a href="<?= $nav_mode === 'full' ? 'appointment.php?type=installation' : 'login.php?redirect=' . urlencode('product.php?service=installation') ?>">Project Engineering &amp; Installation</a></li>
-        <li><a href="<?= $nav_mode === 'full' ? 'appointment.php?type=maintenance' : 'login.php?redirect=' . urlencode('product.php?service=maintenance') ?>">Maintenance &amp; Inspection Service</a></li>
-        <li><a href="<?= $nav_mode === 'full' ? 'sale.php' : 'login.php?redirect=' . urlencode('product.php?service=supply') ?>">Fire Equipment Supply &amp; Sales</a></li>
+        <li><a href="<?= $nav_mode === 'full' ? 'appointment.php?type=installation' : 'product.php?service=installation' ?>">Project Engineering &amp; Installation</a></li>
+        <li><a href="<?= $nav_mode === 'full' ? 'appointment.php?type=maintenance' : 'product.php?service=maintenance' ?>">Maintenance &amp; Inspection Service</a></li>
+        <li><a href="<?= $nav_mode === 'full' ? 'sale.php' : 'product.php?service=supply' ?>">Fire Equipment Supply &amp; Sales</a></li>
       </ul>
     </div>
 
@@ -21,7 +26,7 @@
       <h4>Contact Us</h4>
       <ul>
         <li>Email: <?= htmlspecialchars(SITE_EMAIL) ?></li>
-        <li>Tel: <?= htmlspecialchars(SITE_PHONE) ?></li>
+        <li>Tel: <a href="<?= htmlspecialchars($whatsapp_link) ?>" target="_blank" rel="noopener noreferrer" title="Chat with us on WhatsApp"><?= htmlspecialchars(SITE_PHONE) ?></a></li>
         <li>Fax: <?= htmlspecialchars(SITE_FAX) ?></li>
       </ul>
     </div>
