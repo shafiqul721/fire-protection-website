@@ -201,6 +201,18 @@ include __DIR__ . '/includes/admin-shell-open.php';
           <?php else: ?>
             <button class="abtn abtn-sm" data-modal-open="order-<?= $o['id'] ?>">Details</button>
           <?php endif; ?>
+          <?php if ($isAdmin):
+            $delWarn = ($o['status'] === 'paid' && $o['fulfillment_status'] !== 'rejected')
+              ? 'This order is PAID. Deleting it removes it from your revenue and sales reports for good. Delete order #ORD-' . str_pad($o['id'], 4, '0', STR_PAD_LEFT) . ' anyway?'
+              : 'Permanently delete order #ORD-' . str_pad($o['id'], 4, '0', STR_PAD_LEFT) . '? This cannot be undone.';
+          ?>
+            <form method="POST" action="ajax/order-action.php" style="display:inline;" onsubmit="return confirm(<?= htmlspecialchars(json_encode($delWarn), ENT_QUOTES) ?>);">
+              <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
+              <input type="hidden" name="action" value="delete">
+              <input type="hidden" name="redirect" value="sales.php">
+              <button type="submit" class="abtn abtn-sm abtn-danger">Delete</button>
+            </form>
+          <?php endif; ?>
         </td>
       </tr>
     <?php endforeach; ?>
@@ -219,7 +231,10 @@ include __DIR__ . '/includes/admin-shell-open.php';
     <div class="mfield"><label>Payment Verification</label><div class="value-box"><?= $o['status'] === 'paid' ? 'Verified — Stripe session ' . htmlspecialchars($o['stripe_session_id'] ?? '') : ucfirst($o['status']) ?></div></div>
     <div class="mfield"><label>Current Status</label><div class="value-box"><span class="status-pill status-<?= $o['fulfillment_status'] ?>"><?= ucfirst($o['fulfillment_status']) ?></span><?= $o['rejection_reason'] ? ' — ' . htmlspecialchars($o['rejection_reason']) : '' ?></div></div>
 
-    <?php if ($o['fulfillment_status'] === 'pending'): ?>
+    <?php if (in_array($o['fulfillment_status'], ['pending', 'approved'], true)): $isPaid = $o['status'] === 'paid'; ?>
+      <?php if (!$isPaid): ?>
+        <div class="form-note" style="margin-bottom:14px;">Payment was not completed (<?= htmlspecialchars(strtolower($o['status'])) ?>), so this order cannot be approved or dispatched. You can reject it or delete it.</div>
+      <?php endif; ?>
       <form method="POST" action="ajax/order-action.php" id="order-form-<?= $o['id'] ?>">
         <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
         <input type="hidden" name="redirect" value="sales.php">
@@ -229,6 +244,7 @@ include __DIR__ . '/includes/admin-shell-open.php';
             <option value="Out of stock">Out of stock</option>
             <option value="Insufficient stock for full quantity requested">Insufficient stock for full quantity requested</option>
             <option value="Unable to verify payment">Unable to verify payment</option>
+            <option value="Payment failed">Payment failed</option>
             <option value="Incomplete or invalid delivery address">Incomplete or invalid delivery address</option>
             <option value="Duplicate order">Duplicate order</option>
             <option value="Customer requested cancellation">Customer requested cancellation</option>
@@ -239,16 +255,14 @@ include __DIR__ . '/includes/admin-shell-open.php';
         </div>
         <div class="modal-actions">
           <button type="submit" name="action" value="reject" class="abtn abtn-danger" onclick="return confirmReject(<?= $o['id'] ?>)">Reject Order</button>
-          <button type="submit" name="action" value="approve" class="abtn abtn-primary">Approve &amp; Dispatch</button>
+          <?php if ($isPaid && $o['fulfillment_status'] === 'pending'): ?>
+            <button type="submit" name="action" value="approve" class="abtn abtn-primary">Approve &amp; Dispatch</button>
+          <?php elseif ($isPaid && $o['fulfillment_status'] === 'approved'): ?>
+            <button type="submit" name="action" value="dispatch" class="abtn abtn-primary">Mark Dispatched</button>
+          <?php endif; ?>
         </div>
       </form>
-    <?php elseif ($o['fulfillment_status'] === 'approved'): ?>
-      <form method="POST" action="ajax/order-action.php">
-        <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
-        <input type="hidden" name="redirect" value="sales.php">
-        <div class="modal-actions"><button type="submit" name="action" value="dispatch" class="abtn abtn-primary">Mark Dispatched</button></div>
-      </form>
-    <?php elseif ($o['fulfillment_status'] === 'rejected' && $isAdmin): ?>
+    <?php elseif ($isAdmin && ($o['fulfillment_status'] === 'rejected' || $o['status'] !== 'paid')): ?>
       <form method="POST" action="ajax/order-action.php" onsubmit="return confirm('Permanently delete this order? This cannot be undone.');">
         <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
         <input type="hidden" name="action" value="delete">

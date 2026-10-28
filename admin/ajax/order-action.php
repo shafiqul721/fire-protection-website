@@ -8,6 +8,15 @@ $reason = trim($_POST['rejection_reason'] ?? '');
 $redirect = preg_match('/^[a-zA-Z0-9_\-\.\/\?=&]+$/', $_POST['redirect'] ?? '') ? $_POST['redirect'] : 'sales.php';
 
 if ($id && in_array($action, ['approve', 'reject', 'dispatch'], true)) {
+    if (in_array($action, ['approve', 'dispatch'], true)) {
+        $chk = $pdo->prepare('SELECT status FROM orders WHERE id = ?');
+        $chk->execute([$id]);
+        if (($chk->fetchColumn() ?: '') !== 'paid') {
+            admin_flash_set('error', 'This order has not been paid, so it cannot be approved or dispatched. Reject or delete it instead.');
+            header('Location: ../' . ltrim(str_replace('..', '', $redirect), '/'));
+            exit;
+        }
+    }
     $map = ['approve' => 'approved', 'reject' => 'rejected', 'dispatch' => 'dispatched'];
     $stmt = $pdo->prepare('UPDATE orders SET fulfillment_status = ?, rejection_reason = ? WHERE id = ?');
     $stmt->execute([$map[$action], $action === 'reject' ? $reason : null, $id]);
@@ -15,14 +24,12 @@ if ($id && in_array($action, ['approve', 'reject', 'dispatch'], true)) {
 } elseif ($id && $action === 'delete') {
     require_admin_role(); // only full Admin accounts may permanently delete an order
 
-    $stmt = $pdo->prepare('SELECT fulfillment_status FROM orders WHERE id = ?');
+    $stmt = $pdo->prepare('SELECT fulfillment_status, status FROM orders WHERE id = ?');
     $stmt->execute([$id]);
     $order = $stmt->fetch();
 
     if (!$order) {
         admin_flash_set('error', 'Order not found.');
-    } elseif ($order['fulfillment_status'] !== 'rejected') {
-        admin_flash_set('error', 'Only rejected orders can be deleted.');
     } else {
         $pdo->prepare('DELETE FROM orders WHERE id = ?')->execute([$id]); // order_items cascade automatically
         admin_flash_set('success', 'Order #' . str_pad($id, 4, '0', STR_PAD_LEFT) . ' deleted.');
