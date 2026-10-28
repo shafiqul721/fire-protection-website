@@ -2,6 +2,86 @@
 require_once __DIR__ . '/includes/admin-auth.php';
 require_admin_login();
 
+// ---- Sync payments with Stripe (the button posts back to this page, so no extra file is needed) ----
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['sync_payments'] ?? '') === '1') {
+    require_once __DIR__ . '/../config/stripe.php'; // admin -> project root -> config
+    if (!defined('STRIPE_SECRET_KEY') || STRIPE_SECRET_KEY === '') {
+        admin_flash_set('error', 'Stripe secret key not found in config/stripe.php, so payments could not be checked.');
+        header('Location: sales.php');
+        exit;
+    }
+
+    $pending = $pdo->query("SELECT id, stripe_session_id FROM orders
+        WHERE status = 'pending' AND stripe_session_id IS NOT NULL AND stripe_session_id != ''
+        ORDER BY created_at DESC LIMIT 30")->fetchAll();
+
+    $paid = 0; $expired = 0; $stillWaiting = 0; $errors = 0; $lastError = '';
+
+    foreach ($pending as $o) {
+        $ch = curl_init('https://api.stripe.com/v1/checkout/sessions/' . urlencode($o['stripe_session_id']));
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 20,
+            CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . STRIPE_SECRET_KEY],
+        ]);
+        $resp = curl_exec($ch);
+        $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        if ($resp === false) { $lastError = curl_error($ch); }
+        $session = json_decode((string) $resp, true);
+
+        if ($resp === false || $http !== 200 || !is_array($session)) {
+            $errors++;
+            continue;
+        }
+        if (($session['payment_status'] ?? '') === 'paid') {
+            $pdo->prepare("UPDATE orders SET status = 'paid' WHERE id = ?")->execute([$o['id']]);
+            $paid++;
+        } elseif (($session['status'] ?? '') === 'expired') {
+            $pdo->prepare("UPDATE orders SET status = 'failed' WHERE id = ?")->execute([$o['id']]);
+            $expired++;
+        } else {
+            $stillWaiting++;
+        }
+    }
+
+    if ($errors && !$paid && !$expired && !$stillWaiting) {
+        admin_flash_set('error', 'Could not reach Stripe' . ($lastError ? ': ' . $lastError : '.') . ' Check your internet connection and the secret key in config/stripe.php.');
+    } else {
+        admin_flash_set('success', sprintf(
+            'Checked %d pending order(s) with Stripe: %d marked paid, %d expired, %d still waiting for payment%s.',
+            count($pending), $paid, $expired, $stillWaiting, $errors ? ", $errors could not be checked" : ''
+        ));
+    }
+    header('Location: sales.php');
+    exit;
+}
+
+// ---- CSV export (the Export Sales Report button links to sales.php?export=1) ----
+if (($_GET['export'] ?? '') === '1') {
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="kaiser-sales-report-' . date('Y-m-d') . '.csv"');
+    $out = fopen('php://output', 'w');
+    fwrite($out, "\xEF\xBB\xBF");
+    function csv_row($out, array $row): void { fputcsv($out, $row); }
+    csv_row($out, ['Order ID', 'Date', 'Customer', 'Items', 'Subtotal (RM)', 'Delivery (RM)', 'Tax (RM)', 'Total (RM)', 'Payment', 'Fulfilment', 'Rejection Reason']);
+    $rows = $pdo->query("
+      SELECT o.*, u.name AS customer_name,
+        (SELECT GROUP_CONCAT(CONCAT(oi.quantity,'x ',p.name) SEPARATOR ', ') FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = o.id) AS items_summary
+      FROM orders o JOIN users u ON u.id = o.user_id
+      ORDER BY o.created_at DESC
+    ")->fetchAll();
+    foreach ($rows as $o) {
+        csv_row($out, [
+            sprintf('#ORD-%04d', $o['id']), date('Y-m-d H:i', strtotime($o['created_at'])), $o['customer_name'], $o['items_summary'],
+            number_format((float) $o['subtotal'], 2, '.', ''), number_format((float) $o['delivery_fee'], 2, '.', ''),
+            number_format((float) $o['tax'], 2, '.', ''), number_format((float) $o['total'], 2, '.', ''),
+            ucfirst($o['status']), ucfirst($o['fulfillment_status'] ?? ''), $o['rejection_reason'] ?? '',
+        ]);
+    }
+    fclose($out);
+    exit;
+}
+
 $active_page = 'sales';
 $page_title = 'Sales & Order';
 $successMsg = admin_flash_get('success');
@@ -50,10 +130,11 @@ include __DIR__ . '/includes/admin-shell-open.php';
 <div class="admin-page-header">
   <h2>Product Sales &amp; Order Management</h2>
   <div class="actions">
-    <form method="POST" action="ajax/payment-sync.php" style="display:inline;">
+    <form method="POST" action="sales.php" style="display:inline;">
+      <input type="hidden" name="sync_payments" value="1">
       <button type="submit" class="abtn">Sync payments with Stripe</button>
     </form>
-    <button class="abtn"><?= admin_icon('download', 15) ?> Export Sales Report</button>
+    <a href="sales.php?export=1" class="abtn"><?= admin_icon('download', 15) ?> Export Sales Report</a>
   </div>
 </div>
 

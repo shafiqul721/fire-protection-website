@@ -2,6 +2,52 @@
 require_once __DIR__ . '/includes/admin-auth.php';
 require_admin_login();
 
+// ---- CSV export (the Export button links to dashboard.php?export=1, so no extra file is needed) ----
+if (($_GET['export'] ?? '') === '1') {
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="kaiser-dashboard-report-' . date('Y-m-d') . '.csv"');
+    $out = fopen('php://output', 'w');
+    fwrite($out, "\xEF\xBB\xBF"); // UTF-8 BOM so Excel shows symbols correctly
+    function csv_row($out, array $row): void { fputcsv($out, $row); }
+// ---- Dashboard summary ----
+$totalRevenue = (float) $pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE status='paid'")->fetchColumn();
+$activeAppts = (int) $pdo->query("SELECT COUNT(*) FROM appointments WHERE status='confirmed'")->fetchColumn();
+$pendingOrders = (int) $pdo->query("SELECT COUNT(*) FROM orders WHERE fulfillment_status='pending' AND status='paid'")->fetchColumn();
+$totalStaff = (int) $pdo->query("SELECT COUNT(*) FROM users WHERE role IN ('staff','admin')")->fetchColumn();
+$busyStaff = (int) $pdo->query("SELECT COUNT(DISTINCT staff_id) FROM staff_tasks WHERE status != 'completed'")->fetchColumn();
+
+csv_row($out, ['KAISER Dashboard Report', 'Generated ' . date('Y-m-d H:i')]);
+csv_row($out, []);
+csv_row($out, ['SUMMARY']);
+csv_row($out, ['Total revenue (paid orders, RM)', number_format($totalRevenue, 2, '.', '')]);
+csv_row($out, ['Confirmed appointments', $activeAppts]);
+csv_row($out, ['Paid orders awaiting approval', $pendingOrders]);
+csv_row($out, ['Staff with active tasks', $busyStaff . ' of ' . $totalStaff]);
+
+csv_row($out, []);
+csv_row($out, ['PENDING APPOINTMENTS']);
+csv_row($out, ['Client', 'Service', 'Requested']);
+foreach ($pdo->query("SELECT a.service_type, a.created_at, u.name FROM appointments a JOIN users u ON u.id = a.user_id WHERE a.status = 'pending' ORDER BY a.created_at DESC") as $a) {
+    csv_row($out, [$a['name'], $a['service_type'], date('Y-m-d H:i', strtotime($a['created_at']))]);
+}
+
+csv_row($out, []);
+csv_row($out, ['ACTIVE STAFF TASKS']);
+csv_row($out, ['Staff', 'Task', 'Priority', 'Progress (%)', 'Due']);
+foreach ($pdo->query("SELECT st.title, st.priority, st.progress, st.due_at, u.name FROM staff_tasks st JOIN users u ON u.id = st.staff_id WHERE st.status != 'completed' ORDER BY st.due_at IS NULL, st.due_at ASC") as $t) {
+    csv_row($out, [$t['name'], $t['title'], $t['priority'], $t['progress'], $t['due_at'] ? date('Y-m-d H:i', strtotime($t['due_at'])) : '']);
+}
+
+csv_row($out, []);
+csv_row($out, ['LOW / OUT OF STOCK ITEMS']);
+csv_row($out, ['Item', 'Stock', 'Status']);
+foreach ($pdo->query("SELECT name, stock, reorder_level FROM products WHERE stock <= reorder_level ORDER BY stock ASC") as $p) {
+    csv_row($out, [$p['name'], $p['stock'], (int) $p['stock'] === 0 ? 'Out' : 'Low']);
+}
+    fclose($out);
+    exit;
+}
+
 $active_page = 'dashboard';
 $page_title = 'Dashboard';
 
@@ -56,7 +102,7 @@ include __DIR__ . '/includes/admin-shell-open.php';
   <h2>Dashboard Overview</h2>
   <div class="actions">
     <a href="staff.php" class="abtn"><?= admin_icon('plus', 15) ?> Quick Assign</a>
-    <button class="abtn"><?= admin_icon('download', 15) ?> Export</button>
+    <a href="dashboard.php?export=1" class="abtn"><?= admin_icon('download', 15) ?> Export</a>
   </div>
 </div>
 
