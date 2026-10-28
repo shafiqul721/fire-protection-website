@@ -5,6 +5,7 @@ require_admin_login();
 $active_page = 'sales';
 $page_title = 'Sales & Order';
 $successMsg = admin_flash_get('success');
+$errorMsg = admin_flash_get('error');
 
 $monthRevenue = (float) $pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE status='paid' AND MONTH(created_at)=MONTH(CURDATE()) AND YEAR(created_at)=YEAR(CURDATE())")->fetchColumn();
 $pendingCount = (int) $pdo->query("SELECT COUNT(*) FROM orders WHERE fulfillment_status='pending' AND status='paid'")->fetchColumn();
@@ -48,10 +49,16 @@ include __DIR__ . '/includes/admin-shell-open.php';
 
 <div class="admin-page-header">
   <h2>Product Sales &amp; Order Management</h2>
-  <div class="actions"><button class="abtn"><?= admin_icon('download', 15) ?> Export Sales Report</button></div>
+  <div class="actions">
+    <form method="POST" action="ajax/payment-sync.php" style="display:inline;">
+      <button type="submit" class="abtn">Sync payments with Stripe</button>
+    </form>
+    <button class="abtn"><?= admin_icon('download', 15) ?> Export Sales Report</button>
+  </div>
 </div>
 
 <?php if ($successMsg): ?><div class="alert alert-success"><?= htmlspecialchars($successMsg) ?></div><?php endif; ?>
+<?php if ($errorMsg): ?><div class="alert alert-error"><?= htmlspecialchars($errorMsg) ?></div><?php endif; ?>
 
 <div class="stat-row">
   <div class="stat-card"><h3>Monthly Revenue</h3><div class="big">RM <?= number_format($monthRevenue, 2) ?></div></div>
