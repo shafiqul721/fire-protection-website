@@ -2,12 +2,10 @@
 require_once __DIR__ . '/includes/admin-auth.php';
 require_once __DIR__ . '/includes/ensure-schema.php';
 require_admin_login();
-ensure_admin_schema($pdo);
 
-// ---- Sync payments with Stripe (button posts back to this page) ----
+// ---- Sync payments with Stripe (the button posts back to this page, so no extra file is needed) ----
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['sync_payments'] ?? '') === '1') {
     require_once __DIR__ . '/../config/stripe.php'; // admin -> project root -> config
-
     if (!defined('STRIPE_SECRET_KEY') || STRIPE_SECRET_KEY === '') {
         admin_flash_set('error', 'Stripe secret key not found in config/stripe.php, so payments could not be checked.');
         header('Location: sales.php');
@@ -32,7 +30,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['sync_payments'] ?? '') ===
         if ($resp === false) { $lastError = curl_error($ch); }
         $session = json_decode((string) $resp, true);
 
-        if ($resp === false || $http !== 200 || !is_array($session)) { $errors++; continue; }
+        if ($resp === false || $http !== 200 || !is_array($session)) {
+            $errors++;
+            continue;
+        }
         if (($session['payment_status'] ?? '') === 'paid') {
             $pdo->prepare("UPDATE orders SET status = 'paid' WHERE id = ?")->execute([$o['id']]);
             $paid++;
@@ -56,38 +57,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['sync_payments'] ?? '') ===
     exit;
 }
 
-// ---- Delete an order (admins only; the row's Delete button posts back to this page) ----
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_order'])) {
-    if (current_admin()['role'] !== 'admin') {
-        admin_flash_set('error', 'Only admins can delete orders.');
-    } else {
-        $delId = (int) $_POST['delete_order'];
-        $pdo->prepare('DELETE FROM orders WHERE id = ?')->execute([$delId]); // order_items cascade automatically
-        admin_flash_set('success', 'Order #ORD-' . str_pad($delId, 4, '0', STR_PAD_LEFT) . ' deleted.');
-    }
-    header('Location: sales.php');
-    exit;
-}
-
 // ---- CSV export (the Export Sales Report button links to sales.php?export=1) ----
 if (($_GET['export'] ?? '') === '1') {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="kaiser-sales-report-' . date('Y-m-d') . '.csv"');
     $out = fopen('php://output', 'w');
-    fwrite($out, "\xEF\xBB\xBF"); // UTF-8 BOM so Excel shows symbols correctly
-    fputcsv($out, ['Order ID', 'Date', 'Customer', 'Items', 'Subtotal (RM)', 'Delivery fee (RM)', 'Tax (RM)', 'Total (RM)', 'Payment', 'Fulfilment', 'Delivery', 'Rejection Reason']);
-    $exportRows = $pdo->query("
+    fwrite($out, "\xEF\xBB\xBF");
+    function csv_row($out, array $row): void { fputcsv($out, $row); }
+    csv_row($out, ['Order ID', 'Date', 'Customer', 'Items', 'Subtotal (RM)', 'Delivery (RM)', 'Tax (RM)', 'Total (RM)', 'Payment', 'Fulfilment', 'Rejection Reason']);
+    $rows = $pdo->query("
       SELECT o.*, u.name AS customer_name,
         (SELECT GROUP_CONCAT(CONCAT(oi.quantity,'x ',p.name) SEPARATOR ', ') FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = o.id) AS items_summary
       FROM orders o JOIN users u ON u.id = o.user_id
       ORDER BY o.created_at DESC
     ")->fetchAll();
-    foreach ($exportRows as $o) {
-        fputcsv($out, [
+    foreach ($rows as $o) {
+        csv_row($out, [
             sprintf('#ORD-%04d', $o['id']), date('Y-m-d H:i', strtotime($o['created_at'])), $o['customer_name'], $o['items_summary'],
             number_format((float) $o['subtotal'], 2, '.', ''), number_format((float) $o['delivery_fee'], 2, '.', ''),
             number_format((float) $o['tax'], 2, '.', ''), number_format((float) $o['total'], 2, '.', ''),
-            ucfirst($o['status']), ucfirst($o['fulfillment_status'] ?? ''), ucfirst(str_replace('_', ' ', $o['delivery_status'] ?? '')), $o['rejection_reason'] ?? '',
+            ucfirst($o['status']), ucfirst($o['fulfillment_status'] ?? ''), $o['rejection_reason'] ?? '',
         ]);
     }
     fclose($out);
@@ -229,12 +218,14 @@ include __DIR__ . '/includes/admin-shell-open.php';
             <button class="abtn abtn-sm" data-modal-open="order-<?= $o['id'] ?>">Details</button>
           <?php endif; ?>
           <?php if ($isAdmin):
-            $delWarn = ($o['status'] === 'paid' && $o['fulfillment_status'] !== 'rejected' && !$isCancelled)
+            $delWarn = ($o['status'] === 'paid' && $o['fulfillment_status'] !== 'rejected')
               ? 'This order is PAID. Deleting it removes it from your revenue and sales reports for good. Delete order #ORD-' . str_pad($o['id'], 4, '0', STR_PAD_LEFT) . ' anyway?'
               : 'Permanently delete order #ORD-' . str_pad($o['id'], 4, '0', STR_PAD_LEFT) . '? This cannot be undone.';
           ?>
-            <form method="POST" action="sales.php" style="display:inline;" onsubmit="return confirm(<?= htmlspecialchars(json_encode($delWarn), ENT_QUOTES) ?>);">
-              <input type="hidden" name="delete_order" value="<?= $o['id'] ?>">
+            <form method="POST" action="ajax/order-action.php" style="display:inline;" onsubmit="return confirm(<?= htmlspecialchars(json_encode($delWarn), ENT_QUOTES) ?>);">
+              <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
+              <input type="hidden" name="action" value="delete">
+              <input type="hidden" name="redirect" value="sales.php">
               <button type="submit" class="abtn abtn-sm abtn-danger">Delete</button>
             </form>
           <?php endif; ?>
@@ -260,33 +251,8 @@ include __DIR__ . '/includes/admin-shell-open.php';
     <div class="mfield"><label>Items Ordered</label><div class="value-box"><?= htmlspecialchars($o['items_summary'] ?: '—') ?><br>Delivery: RM <?= number_format($o['delivery_fee'], 2) ?> &nbsp; Tax: RM <?= number_format($o['tax'], 2) ?> &nbsp; <strong>Total: RM <?= number_format($o['total'], 2) ?></strong></div></div>
     <div class="mfield"><label>Payment Verification</label><div class="value-box"><?= $isPaid ? 'Verified — Stripe session ' . htmlspecialchars($o['stripe_session_id'] ?? '') : ucfirst($o['status']) ?></div></div>
     <div class="mfield"><label>Current Status</label><div class="value-box"><span class="status-pill status-<?= $o['fulfillment_status'] ?>"><?= ucfirst($o['fulfillment_status']) ?></span><?= $o['rejection_reason'] ? ' — ' . htmlspecialchars($o['rejection_reason']) : '' ?></div></div>
-    <div class="mfield"><label>Delivery</label><div class="value-box"><?= htmlspecialchars(ucwords(str_replace('_', ' ', $o['delivery_status'] ?? 'processing'))) ?></div></div>
 
-    <?php if ($cancelStatus === 'requested'): ?>
-      <div class="mfield"><label>Customer's Cancellation Request<?= !empty($o['cancel_requested_at']) ? ' · ' . date('M j, Y g:i A', strtotime($o['cancel_requested_at'])) : '' ?></label>
-        <div class="value-box"><?= htmlspecialchars($o['cancel_reason'] ?? '—') ?></div></div>
-      <form method="POST" action="ajax/order-action.php">
-        <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
-        <input type="hidden" name="redirect" value="sales.php">
-        <?php if ($isDelivered): ?>
-          <div class="alert alert-error" style="margin:10px 0;">This order has already been <strong>delivered</strong>, so the cancellation cannot be approved. You can only decline it.</div>
-        <?php else: ?>
-          <p class="form-note" style="margin:10px 0;">Approving will immediately refund RM <?= number_format($o['total'], 2) ?> to the customer via Stripe. Allowed only because the item has not been delivered.</p>
-        <?php endif; ?>
-        <div class="mfield"><label>Reason for declining (required if declining — the customer will see it)</label>
-          <input type="text" name="cancel_reject_reason" id="cancel-reject-<?= $o['id'] ?>" maxlength="255" placeholder="e.g. Item already dispatched and out for delivery">
-        </div>
-        <div class="modal-actions">
-          <button type="submit" name="action" value="reject_cancel" class="abtn abtn-danger" onclick="return confirmDeclineCancel(<?= $o['id'] ?>)">Decline Request</button>
-          <button type="submit" name="action" value="approve_cancel" class="abtn abtn-primary" <?= $isDelivered ? 'disabled title="Already delivered"' : 'onclick="return confirm(\'Approve this cancellation and refund RM ' . number_format($o['total'], 2) . ' via Stripe?\')"' ?>>Approve &amp; Refund</button>
-        </div>
-      </form>
-    <?php elseif ($isCancelled): ?>
-      <div class="mfield"><label>Cancellation</label><div class="value-box">Approved — refund <?= htmlspecialchars($o['refund_status'] ?? 'processing') ?>. Customer's reason: <?= htmlspecialchars($o['cancel_reason'] ?? '—') ?></div></div>
-    <?php elseif ($o['fulfillment_status'] === 'pending' || ($o['fulfillment_status'] === 'approved' && !$isPaid)): ?>
-      <?php if ($cancelStatus === 'rejected'): ?>
-        <div class="mfield"><label>Cancellation</label><div class="value-box">A previous cancellation request was declined: <?= htmlspecialchars($o['cancel_reject_reason'] ?? '—') ?></div></div>
-      <?php endif; ?>
+    <?php if (in_array($o['fulfillment_status'], ['pending', 'approved'], true)): $isPaid = $o['status'] === 'paid'; ?>
       <?php if (!$isPaid): ?>
         <div class="form-note" style="margin-bottom:14px;">Payment was not completed (<?= htmlspecialchars(strtolower($o['status'])) ?>), so this order cannot be approved or dispatched. You can reject it or delete it.</div>
       <?php endif; ?>
@@ -310,17 +276,15 @@ include __DIR__ . '/includes/admin-shell-open.php';
         </div>
         <div class="modal-actions">
           <button type="submit" name="action" value="reject" class="abtn abtn-danger" onclick="return confirmReject(<?= $o['id'] ?>)">Reject Order</button>
-          <?php if ($isPaid): ?><button type="submit" name="action" value="approve" class="abtn abtn-primary">Approve &amp; Dispatch</button><?php endif; ?>
+          <?php if ($isPaid && $o['fulfillment_status'] === 'pending'): ?>
+            <button type="submit" name="action" value="approve" class="abtn abtn-primary">Approve &amp; Dispatch</button>
+          <?php elseif ($isPaid && $o['fulfillment_status'] === 'approved'): ?>
+            <button type="submit" name="action" value="dispatch" class="abtn abtn-primary">Mark Dispatched</button>
+          <?php endif; ?>
         </div>
       </form>
-    <?php elseif ($o['fulfillment_status'] === 'approved'): ?>
-      <form method="POST" action="ajax/order-action.php">
-        <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
-        <input type="hidden" name="redirect" value="sales.php">
-        <div class="modal-actions"><button type="submit" name="action" value="dispatch" class="abtn abtn-primary">Mark Dispatched</button></div>
-      </form>
-    <?php elseif ($o['fulfillment_status'] === 'dispatched' && !$isDelivered): ?>
-      <form method="POST" action="ajax/order-action.php" onsubmit="return confirm('Mark as delivered? After this, the customer can no longer cancel.');">
+    <?php elseif ($isAdmin && ($o['fulfillment_status'] === 'rejected' || $o['status'] !== 'paid')): ?>
+      <form method="POST" action="ajax/order-action.php" onsubmit="return confirm('Permanently delete this order? This cannot be undone.');">
         <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
         <input type="hidden" name="redirect" value="sales.php">
         <div class="modal-actions"><button type="submit" name="action" value="deliver" class="abtn abtn-primary">Mark Delivered</button></div>

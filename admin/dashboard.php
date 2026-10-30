@@ -2,15 +2,50 @@
 require_once __DIR__ . '/includes/admin-auth.php';
 require_admin_login();
 
-// Make sure the Module 2 columns/tables exist (fixes "Unknown column 'fulfillment_status'")
-require_once __DIR__ . '/includes/ensure-schema.php';
-try {
-    ensure_admin_schema($pdo);
-} catch (PDOException $e) {
-    http_response_code(500);
-    die('<p style="font-family:sans-serif;padding:24px;">Database setup problem: '
-        . htmlspecialchars($e->getMessage())
-        . '<br><br>Import <code>module2_migration.sql</code> into the <code>kaiser_fire</code> database and reload.</p>');
+// ---- CSV export (the Export button links to dashboard.php?export=1, so no extra file is needed) ----
+if (($_GET['export'] ?? '') === '1') {
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="kaiser-dashboard-report-' . date('Y-m-d') . '.csv"');
+    $out = fopen('php://output', 'w');
+    fwrite($out, "\xEF\xBB\xBF"); // UTF-8 BOM so Excel shows symbols correctly
+    function csv_row($out, array $row): void { fputcsv($out, $row); }
+// ---- Dashboard summary ----
+$totalRevenue = (float) $pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE status='paid'")->fetchColumn();
+$activeAppts = (int) $pdo->query("SELECT COUNT(*) FROM appointments WHERE status='confirmed'")->fetchColumn();
+$pendingOrders = (int) $pdo->query("SELECT COUNT(*) FROM orders WHERE fulfillment_status='pending' AND status='paid'")->fetchColumn();
+$totalStaff = (int) $pdo->query("SELECT COUNT(*) FROM users WHERE role IN ('staff','admin')")->fetchColumn();
+$busyStaff = (int) $pdo->query("SELECT COUNT(DISTINCT staff_id) FROM staff_tasks WHERE status != 'completed'")->fetchColumn();
+
+csv_row($out, ['KAISER Dashboard Report', 'Generated ' . date('Y-m-d H:i')]);
+csv_row($out, []);
+csv_row($out, ['SUMMARY']);
+csv_row($out, ['Total revenue (paid orders, RM)', number_format($totalRevenue, 2, '.', '')]);
+csv_row($out, ['Confirmed appointments', $activeAppts]);
+csv_row($out, ['Paid orders awaiting approval', $pendingOrders]);
+csv_row($out, ['Staff with active tasks', $busyStaff . ' of ' . $totalStaff]);
+
+csv_row($out, []);
+csv_row($out, ['PENDING APPOINTMENTS']);
+csv_row($out, ['Client', 'Service', 'Requested']);
+foreach ($pdo->query("SELECT a.service_type, a.created_at, u.name FROM appointments a JOIN users u ON u.id = a.user_id WHERE a.status = 'pending' ORDER BY a.created_at DESC") as $a) {
+    csv_row($out, [$a['name'], $a['service_type'], date('Y-m-d H:i', strtotime($a['created_at']))]);
+}
+
+csv_row($out, []);
+csv_row($out, ['ACTIVE STAFF TASKS']);
+csv_row($out, ['Staff', 'Task', 'Priority', 'Progress (%)', 'Due']);
+foreach ($pdo->query("SELECT st.title, st.priority, st.progress, st.due_at, u.name FROM staff_tasks st JOIN users u ON u.id = st.staff_id WHERE st.status != 'completed' ORDER BY st.due_at IS NULL, st.due_at ASC") as $t) {
+    csv_row($out, [$t['name'], $t['title'], $t['priority'], $t['progress'], $t['due_at'] ? date('Y-m-d H:i', strtotime($t['due_at'])) : '']);
+}
+
+csv_row($out, []);
+csv_row($out, ['LOW / OUT OF STOCK ITEMS']);
+csv_row($out, ['Item', 'Stock', 'Status']);
+foreach ($pdo->query("SELECT name, stock, reorder_level FROM products WHERE stock <= reorder_level ORDER BY stock ASC") as $p) {
+    csv_row($out, [$p['name'], $p['stock'], (int) $p['stock'] === 0 ? 'Out' : 'Low']);
+}
+    fclose($out);
+    exit;
 }
 
 $active_page = 'dashboard';
@@ -60,6 +95,9 @@ $lowStock = $pdo->query("SELECT * FROM products WHERE stock <= reorder_level ORD
 // staff list for the assign dropdown in the appointment modal
 $staffList = $pdo->query("SELECT id, name FROM users WHERE role IN ('staff','admin') ORDER BY name")->fetchAll();
 
+$successMsg = admin_flash_get('success');
+$errorMsg = admin_flash_get('error');
+
 include __DIR__ . '/includes/admin-head.php';
 include __DIR__ . '/includes/admin-shell-open.php';
 ?>
@@ -68,9 +106,12 @@ include __DIR__ . '/includes/admin-shell-open.php';
   <h2>Dashboard Overview</h2>
   <div class="actions">
     <a href="staff.php" class="abtn"><?= admin_icon('plus', 15) ?> Quick Assign</a>
-    <button class="abtn"><?= admin_icon('download', 15) ?> Export</button>
+    <a href="dashboard.php?export=1" class="abtn"><?= admin_icon('download', 15) ?> Export</a>
   </div>
 </div>
+
+<?php if ($successMsg): ?><div class="alert alert-success"><?= htmlspecialchars($successMsg) ?></div><?php endif; ?>
+<?php if ($errorMsg): ?><div class="alert alert-error"><?= htmlspecialchars($errorMsg) ?></div><?php endif; ?>
 
 <div class="stat-row">
   <div class="stat-card">
@@ -164,15 +205,23 @@ include __DIR__ . '/includes/admin-shell-open.php';
       <div class="mfield"><label>Client Notes</label><div class="value-box"><?= htmlspecialchars($a['comments'] ?? '') ?: '—' ?></div></div>
       <div class="mfield"><label>Assign Lead Engineer / Inspector</label>
         <select name="assigned_staff_id">
-          <option value="">-- Unassigned --</option>
+          <option value="">-- Choose staff (required to confirm) --</option>
           <?php foreach ($staffList as $s): ?><option value="<?= $s['id'] ?>"><?= htmlspecialchars($s['name']) ?></option><?php endforeach; ?>
         </select>
       </div>
       <div class="modal-actions">
         <button type="submit" name="action" value="decline" class="abtn abtn-danger">Decline</button>
-        <button type="submit" name="action" value="confirm" class="abtn abtn-primary">Confirm &amp; Notify Client</button>
+        <button type="submit" name="action" value="confirm" class="abtn abtn-primary" onclick="return requireStaff(this)">Confirm &amp; Notify Client</button>
       </div>
     </form>
   </div>
 </div>
 <?php endforeach; ?>
+
+<script>
+function requireStaff(btn) {
+  var sel = btn.form.querySelector('select[name="assigned_staff_id"]');
+  if (!sel.value) { alert('Please choose the staff member who will handle this appointment before confirming.'); sel.focus(); return false; }
+  return true;
+}
+</script>

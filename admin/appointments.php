@@ -5,6 +5,7 @@ require_admin_login();
 $active_page = 'appointments';
 $page_title = 'Appointments';
 $successMsg = admin_flash_get('success');
+$errorMsg = admin_flash_get('error');
 
 $appointments = $pdo->query("
   SELECT a.*, u.name AS client_name, s.name AS staff_name
@@ -28,6 +29,7 @@ include __DIR__ . '/includes/admin-shell-open.php';
 </div>
 
 <?php if ($successMsg): ?><div class="alert alert-success"><?= htmlspecialchars($successMsg) ?></div><?php endif; ?>
+<?php if ($errorMsg): ?><div class="alert alert-error"><?= htmlspecialchars($errorMsg) ?></div><?php endif; ?>
 
 <div class="toolbar" data-filter-group data-filter-target="#appt-table tbody tr">
   <span class="filter-chip active" data-filter-value="all">All (<?= $countAll ?>)</span>
@@ -73,13 +75,30 @@ include __DIR__ . '/includes/admin-shell-open.php';
         <input type="hidden" name="redirect" value="appointments.php">
         <div class="mfield"><label>Assign Lead Engineer / Inspector</label>
           <select name="assigned_staff_id">
-            <option value="">-- Unassigned --</option>
+            <option value="">-- Choose staff (required to confirm) --</option>
             <?php foreach ($staffList as $s): ?><option value="<?= $s['id'] ?>"><?= htmlspecialchars($s['name']) ?></option><?php endforeach; ?>
           </select>
         </div>
         <div class="modal-actions">
           <button type="submit" name="action" value="decline" class="abtn abtn-danger">Decline / Reschedule</button>
-          <button type="submit" name="action" value="confirm" class="abtn abtn-primary">Confirm &amp; Notify Client</button>
+          <button type="submit" name="action" value="confirm" class="abtn abtn-primary" onclick="return requireStaff(this)">Confirm &amp; Notify Client</button>
+        </div>
+      </form>
+    <?php elseif ($a['status'] === 'confirmed'): ?>
+      <form method="POST" action="ajax/appointment-action.php">
+        <input type="hidden" name="appointment_id" value="<?= $a['id'] ?>">
+        <input type="hidden" name="redirect" value="appointments.php">
+        <div class="mfield"><label>Status</label><div class="value-box"><span class="status-pill status-confirmed">Confirmed</span></div></div>
+        <div class="mfield"><label>Assigned Lead Engineer / Inspector</label>
+          <select name="assigned_staff_id">
+            <option value="">-- Choose staff --</option>
+            <?php foreach ($staffList as $s): ?><option value="<?= $s['id'] ?>" <?= (int) $a['assigned_staff_id'] === (int) $s['id'] ? 'selected' : '' ?>><?= htmlspecialchars($s['name']) ?></option><?php endforeach; ?>
+          </select>
+        </div>
+        <div class="modal-actions">
+          <button type="submit" name="action" value="decline" class="abtn abtn-danger" onclick="return confirm('Cancel this confirmed appointment?')">Cancel Appointment</button>
+          <button type="submit" name="action" value="complete" class="abtn" onclick="return confirm('Mark this appointment as completed?')">Mark Completed</button>
+          <button type="submit" name="action" value="assign" class="abtn abtn-primary" onclick="return requireStaff(this)">Save Staff</button>
         </div>
       </form>
     <?php else: ?>
@@ -88,3 +107,11 @@ include __DIR__ . '/includes/admin-shell-open.php';
   </div>
 </div>
 <?php endforeach; ?>
+
+<script>
+function requireStaff(btn) {
+  var sel = btn.form.querySelector('select[name="assigned_staff_id"]');
+  if (!sel.value) { alert('Please choose the staff member who will handle this appointment before confirming.'); sel.focus(); return false; }
+  return true;
+}
+</script>

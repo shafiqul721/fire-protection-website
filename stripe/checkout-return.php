@@ -7,22 +7,39 @@ require_once __DIR__ . '/../config/stripe.php';
 $sessionId = $_GET['session_id'] ?? '';
 if ($sessionId === '') { header('Location: ../sale.php'); exit; }
 
+// Writes problems to stripe/stripe-return.log so a failed "mark as paid" is never silent again.
+function stripe_log(string $msg): void {
+    @file_put_contents(__DIR__ . '/stripe-return.log', '[' . date('Y-m-d H:i:s') . '] ' . $msg . "\n", FILE_APPEND);
+}
+
 $ch = curl_init('https://api.stripe.com/v1/checkout/sessions/' . urlencode($sessionId));
 curl_setopt_array($ch, [
     CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_TIMEOUT => 20,
     CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . STRIPE_SECRET_KEY],
 ]);
 $response = curl_exec($ch);
-//curl_close($ch);
-$session = json_decode($response, true);
+$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+if ($response === false) {
+    stripe_log('cURL error: ' . curl_error($ch));   // e.g. "SSL certificate problem" on XAMPP
+} elseif ($httpCode !== 200) {
+    stripe_log("Stripe returned HTTP $httpCode: $response");
+}
+$session = json_decode((string) $response, true);
 
-if (!empty($session['payment_status']) && $session['payment_status'] === 'paid') {
-    $stmt = $pdo->prepare('UPDATE orders SET status = "paid", stripe_payment_intent_id = ? WHERE stripe_session_id = ? AND user_id = ?');
-    $stmt->execute([$session['payment_intent'] ?? null, $sessionId, current_user()['id']]);
+if (is_array($session) && ($session['payment_status'] ?? '') === 'paid') {
+    $stmt = $pdo->prepare("UPDATE orders SET status = 'paid' WHERE stripe_session_id = ? AND user_id = ?");
+    $stmt->execute([$sessionId, current_user()['id']]);
 
-    $orderStmt = $pdo->prepare('SELECT id FROM orders WHERE stripe_session_id = ? AND user_id = ?');
-    $orderStmt->execute([$sessionId, current_user()['id']]);
-    $order = $orderStmt->fetch();
+    // rowCount() is 0 on a page refresh (already paid), so check the real state instead
+    $check = $pdo->prepare('SELECT status FROM orders WHERE stripe_session_id = ?');
+    $check->execute([$sessionId]);
+    $row = $check->fetch();
+    if (!$row) {
+        stripe_log("Paid session $sessionId has no matching order row.");
+    } elseif ($row['status'] !== 'paid') {
+        stripe_log("Session $sessionId is paid at Stripe but the order is still '{$row['status']}' (logged-in user did not match the order owner?).");
+    }
 
     cart_clear();
     header('Location: ../order.php?id=' . ($order['id'] ?? '') . '&new=1');
