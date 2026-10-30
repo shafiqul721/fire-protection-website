@@ -3,11 +3,7 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/cart.php';
 header('Content-Type: application/json');
 
-if (!is_logged_in()) {
-    http_response_code(401);
-    echo json_encode(['error' => 'Please log in.']);
-    exit;
-}
+// Guests may build a cart; login is enforced at checkout (stripe/create-checkout-session.php).
 
 $action = $_POST['action'] ?? '';
 $productId = (int)($_POST['product_id'] ?? 0);

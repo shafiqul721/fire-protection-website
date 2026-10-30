@@ -1,8 +1,9 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
-require_login();
+// Open to everyone: visitors can read about every service without logging in.
 
-$nav_mode = 'full';
+$logged_in = is_logged_in();
+$nav_mode = $logged_in ? 'full' : 'public';
 $active_page = 'product';
 $page_title = 'Our Products & Services';
 
@@ -59,7 +60,7 @@ include __DIR__ . '/includes/header.php';
 <div class="breadcrumb-bar">
   <div class="container">
     <h1>Our Products &amp; Services</h1>
-    <div class="breadcrumb"><a href="home.php">Home</a><span class="sep">/</span>Services</div>
+    <div class="breadcrumb"><a href="<?= $logged_in ? 'home.php' : 'index.php' ?>">Home</a><span class="sep">/</span>Services</div>
   </div>
 </div>
 

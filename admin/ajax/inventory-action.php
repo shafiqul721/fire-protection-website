@@ -1,6 +1,8 @@
-<?php
+=<?php
 require_once __DIR__ . '/../includes/admin-auth.php';
 require_admin_login();
+require_once __DIR__ . '/../includes/ensure-schema.php';
+ensure_admin_schema($pdo);
 
 
 const PRODUCT_IMG_MAX = 3 * 1024 * 1024; // 3 MB

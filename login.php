@@ -1,6 +1,122 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
 
+/* =====================================================================
+ * Email validation helpers
+ * ===================================================================== */
+
+// Typos of very common providers -> the address people almost certainly meant.
+const EMAIL_TYPOS = [
+    'gmal.com' => 'gmail.com', 'gmial.com' => 'gmail.com', 'gamil.com' => 'gmail.com',
+    'gmail.con' => 'gmail.com', 'gmail.cmo' => 'gmail.com', 'gmail.co' => 'gmail.com',
+    'gmai.com' => 'gmail.com', 'gmaill.com' => 'gmail.com', 'gnail.com' => 'gmail.com',
+    'gmil.com' => 'gmail.com', 'gimail.com' => 'gmail.com', 'gmail.om' => 'gmail.com',
+    'yaho.com' => 'yahoo.com', 'yahooo.com' => 'yahoo.com', 'yahoo.con' => 'yahoo.com',
+    'yahoo.cmo' => 'yahoo.com', 'yhoo.com' => 'yahoo.com', 'yahou.com' => 'yahoo.com',
+    'hotmal.com' => 'hotmail.com', 'hotmial.com' => 'hotmail.com', 'hotmail.con' => 'hotmail.com',
+    'hotmai.com' => 'hotmail.com', 'hotmil.com' => 'hotmail.com', 'hotmail.cmo' => 'hotmail.com',
+    'outlok.com' => 'outlook.com', 'outloo.com' => 'outlook.com', 'outlook.con' => 'outlook.com',
+    'outlook.cmo' => 'outlook.com', 'outllook.com' => 'outlook.com',
+    'iclod.com' => 'icloud.com', 'icloud.con' => 'icloud.com', 'icoud.com' => 'icloud.com',
+];
+
+// Providers we compare against to catch one-character typos not listed above.
+const EMAIL_POPULAR = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'icloud.com'];
+
+// Real domains that happen to be one character away from a popular one (never flag these).
+const EMAIL_SAFE = [
+    'mail.com', 'email.com', 'cloud.com', 'gmx.com', 'aol.com', 'live.com', 'msn.com',
+    'me.com', 'ymail.com', 'rocketmail.com', 'proton.me', 'protonmail.com', 'pm.me',
+    'zoho.com', 'yandex.com', 'qq.com', '163.com', '126.com',
+];
+
+// Throw-away mailbox providers.
+const EMAIL_DISPOSABLE = [
+    'mailinator.com', 'tempmail.com', 'temp-mail.org', '10minutemail.com', 'guerrillamail.com',
+    'yopmail.com', 'trashmail.com', 'throwawaymail.com', 'sharklasers.com', 'getnada.com',
+    'maildrop.cc', 'dispostable.com', 'fakeinbox.com',
+];
+
+// Typos of the ending (".con" instead of ".com") -> the correct ending.
+const EMAIL_TLD_TYPOS = [
+    'con' => 'com', 'cmo' => 'com', 'ocm' => 'com', 'vom' => 'com', 'xom' => 'com', 'cim' => 'com',
+    'cpm' => 'com', 'comm' => 'com', 'coom' => 'com', 'comn' => 'com', 'cok' => 'com', 'clm' => 'com',
+    'ney' => 'net', 'nte' => 'net', 'ent' => 'net', 'nett' => 'net',
+    'ogr' => 'org', 'rog' => 'org', 'orgg' => 'org',
+];
+
+// Basic format check. Returns an error message, or '' if the format is fine.
+// 150 matches the users.email column (VARCHAR(150)).
+function email_error(string $email): string {
+    if ($email === '') return 'Please enter your email address.';
+    if (strlen($email) > 150) return 'Email address is too long (max 150 characters).';
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !preg_match('/\.[A-Za-z]{2,}$/', $email)) {
+        return "That email address doesn't look valid.";
+    }
+    return '';
+}
+
+// Catches typos like "gmal.com" and disposable addresses. Returns a message, or ''.
+function email_domain_hint(string $email): string {
+    $at = strrpos($email, '@');
+    if ($at === false) return '';
+    $local = substr($email, 0, $at);
+    $domain = strtolower(substr($email, $at + 1));
+
+    if (in_array($domain, EMAIL_DISPOSABLE, true)) {
+        return 'Please use a permanent email address, not a temporary one.';
+    }
+
+    // Wrong ending, e.g. "name@school.con"
+    $lastDot = strrpos($domain, '.');
+    if ($lastDot !== false) {
+        $tld = substr($domain, $lastDot + 1);
+        if (isset(EMAIL_TLD_TYPOS[$tld])) {
+            return "Did you mean {$local}@" . substr($domain, 0, $lastDot + 1) . EMAIL_TLD_TYPOS[$tld] . '?';
+        }
+    }
+
+    $suggest = EMAIL_TYPOS[$domain] ?? null;
+    if ($suggest === null && !in_array($domain, EMAIL_SAFE, true) && !in_array($domain, EMAIL_POPULAR, true)) {
+        // Split "gml.com" into name "gml" and ending "com"
+        $dot = strpos($domain, '.');
+        $name = $dot === false ? $domain : substr($domain, 0, $dot);
+        $ending = $dot === false ? '' : substr($domain, $dot + 1);
+
+        foreach (EMAIL_POPULAR as $popular) {
+            $pDot = strpos($popular, '.');
+            $pName = substr($popular, 0, $pDot);
+            $pEnding = substr($popular, $pDot + 1);
+
+            // (a) whole domain is one character off, e.g. gmail.con, gmai.com
+            // (b) same ending (.com) and the name is up to two characters off, e.g. gml.com
+            if (
+                levenshtein($domain, $popular) === 1 ||
+                ($ending === $pEnding && strlen($name) >= 3 && levenshtein($name, $pName) <= 2)
+            ) {
+                $suggest = $popular;
+                break;
+            }
+        }
+    }
+    return $suggest ? "Did you mean {$local}@{$suggest}?" : '';
+}
+
+// True if the domain has a mail server. If this server has no working DNS
+// (for example, offline during a demo) we can't tell, so we don't block anyone.
+function email_domain_resolves(string $domain): bool {
+    if (!function_exists('checkdnsrr')) return true;
+    static $dnsWorks = null;
+    if ($dnsWorks === null) {
+        $dnsWorks = @checkdnsrr('gmail.com.', 'MX') || @checkdnsrr('google.com.', 'A');
+    }
+    if (!$dnsWorks) return true;
+    // A real mailbox domain must publish a mail server (MX record).
+    return @checkdnsrr(rtrim($domain, '.') . '.', 'MX');
+}
+
+/* ===================================================================== */
+
 $redirect = $_GET['redirect'] ?? 'home.php';
 // only allow internal redirects (avoid open-redirect)
 if (!preg_match('/^[a-zA-Z0-9_\-\.\/\?=&]+$/', $redirect)) { $redirect = 'home.php'; }
@@ -17,13 +133,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $redirect = $_POST['redirect'] ?? $redirect;
 
     if ($action === 'login') {
-        $email = trim($_POST['email'] ?? '');
+        $email = strtolower(trim($_POST['email'] ?? ''));
         $password = $_POST['password'] ?? '';
 
-        if ($email === '') {
-            $errors['login']['email'] = 'Please enter your email address.';
-        } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $errors['login']['email'] = "That email address doesn't look valid.";
+        if ($msg = email_error($email)) {
+            $errors['login']['email'] = $msg;
         }
 
         if ($password === '') {
@@ -48,7 +162,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'register') {
         $name = trim($_POST['name'] ?? '');
-        $email = trim($_POST['email'] ?? '');
+        $email = strtolower(trim($_POST['email'] ?? ''));
         $password = $_POST['password'] ?? '';
 
         if ($name === '') {
@@ -57,10 +171,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors['register']['name'] = 'Name looks too short.';
         }
 
-        if ($email === '') {
-            $errors['register']['email'] = 'Please enter your email address.';
-        } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $errors['register']['email'] = "That email address doesn't look valid.";
+        // 1) format, 2) typo / disposable domain, 3) domain can receive mail
+        if ($msg = email_error($email)) {
+            $errors['register']['email'] = $msg;
+        } elseif ($msg = email_domain_hint($email)) {
+            $errors['register']['email'] = $msg;
+        } elseif (!email_domain_resolves(substr($email, strrpos($email, '@') + 1))) {
+            $errors['register']['email'] = "We couldn't find that email domain. Please check the spelling.";
         }
 
         if ($password === '') {
@@ -175,6 +292,15 @@ include __DIR__ . '/includes/head.php';
 </div>
 <script src="assets/js/main.js"></script>
 <script>
+  // Same typo / disposable lists as the PHP above, so the browser and server always agree.
+  const EMAIL_CFG = <?= json_encode([
+      'typos' => EMAIL_TYPOS,
+      'popular' => EMAIL_POPULAR,
+      'safe' => EMAIL_SAFE,
+      'disposable' => EMAIL_DISPOSABLE,
+      'tldTypos' => EMAIL_TLD_TYPOS,
+  ], JSON_UNESCAPED_SLASHES) ?>;
+
   function setFieldError(fieldEl, message) {
     const wrap = fieldEl.closest('.field');
     let msgEl = wrap.querySelector('.field-error-msg');
@@ -190,6 +316,68 @@ include __DIR__ . '/includes/head.php';
       fieldEl.classList.remove('has-error');
       if (msgEl) msgEl.remove();
     }
+  }
+
+  // Basic format check (used on sign in AND sign up).
+  function emailError(v) {
+    v = v.trim();
+    if (v === '') return 'Please enter your email address.';
+    if (v.length > 150) return 'Email address is too long (max 150 characters).';
+    if (!/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(v)) return "That email address doesn't look valid.";
+    return '';
+  }
+
+  // Edit distance between two strings.
+  function levenshtein(a, b) {
+    const dp = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+    for (let i = 1; i <= a.length; i++) {
+      for (let j = 1; j <= b.length; j++) {
+        dp[i][j] = Math.min(
+          dp[i - 1][j] + 1,
+          dp[i][j - 1] + 1,
+          dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+        );
+      }
+    }
+    return dp[a.length][b.length];
+  }
+
+  // Typo / disposable check (sign up only).
+  function emailDomainHint(v) {
+    v = v.trim().toLowerCase();
+    const at = v.lastIndexOf('@');
+    if (at < 0) return '';
+    const local = v.slice(0, at);
+    const domain = v.slice(at + 1);
+
+    if (EMAIL_CFG.disposable.includes(domain)) {
+      return 'Please use a permanent email address, not a temporary one.';
+    }
+    // Wrong ending, e.g. "name@school.con"
+    const lastDot = domain.lastIndexOf('.');
+    const tld = domain.slice(lastDot + 1);
+    if (lastDot > -1 && Object.prototype.hasOwnProperty.call(EMAIL_CFG.tldTypos, tld)) {
+      return 'Did you mean ' + local + '@' + domain.slice(0, lastDot + 1) + EMAIL_CFG.tldTypos[tld] + '?';
+    }
+
+    let suggest = Object.prototype.hasOwnProperty.call(EMAIL_CFG.typos, domain) ? EMAIL_CFG.typos[domain] : null;
+    if (!suggest && !EMAIL_CFG.safe.includes(domain) && !EMAIL_CFG.popular.includes(domain)) {
+      // Split "gml.com" into name "gml" and ending "com"
+      const dot = domain.indexOf('.');
+      const name = dot === -1 ? domain : domain.slice(0, dot);
+      const ending = dot === -1 ? '' : domain.slice(dot + 1);
+      suggest = EMAIL_CFG.popular.find((p) => {
+        const pDot = p.indexOf('.');
+        const pName = p.slice(0, pDot);
+        const pEnding = p.slice(pDot + 1);
+        // (a) whole domain one character off, e.g. gmail.con, gmai.com
+        // (b) same ending (.com) and name up to two characters off, e.g. gml.com
+        return levenshtein(domain, p) === 1 ||
+          (ending === pEnding && name.length >= 3 && levenshtein(name, pName) <= 2);
+      }) || null;
+    }
+    return suggest ? 'Did you mean ' + local + '@' + suggest + '?' : '';
   }
 
   function wireValidation(form, rules) {
@@ -220,15 +408,13 @@ include __DIR__ . '/includes/head.php';
   }
 
   wireValidation(document.getElementById('loginForm'), {
-    email: (v) => v.trim() === '' ? 'Please enter your email address.'
-      : (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? "That email address doesn't look valid." : ''),
+    email: (v) => emailError(v),
     password: (v) => v === '' ? 'Please enter your password.' : '',
   });
 
   wireValidation(document.getElementById('registerForm'), {
     name: (v) => v.trim().length < 2 ? 'Please enter your name.' : '',
-    email: (v) => v.trim() === '' ? 'Please enter your email address.'
-      : (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? "That email address doesn't look valid." : ''),
+    email: (v) => emailError(v) || emailDomainHint(v),
     password: (v) => v.length < 6 ? 'Password must be at least 6 characters.' : '',
   });
 </script>

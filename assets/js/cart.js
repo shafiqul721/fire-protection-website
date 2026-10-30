@@ -11,7 +11,7 @@
     });
     const res = await fetch("ajax/cart-action.php", { method: "POST", body });
     if (!res.ok) {
-      alert("Please log in again.");
+      alert("Something went wrong updating your cart. Please try again.");
       return null;
     }
     return res.json();
@@ -25,7 +25,7 @@
         .map(
           (item) => `
         <div class="cart-item" data-id="${item.id}">
-          <div class="thumb"><img src="assets/images/products/${item.image}" alt="${escapeHtml(item.name)}"></div>
+          <div class="thumb">${imageSrc(item.image) ? `<img src="${escapeAttr(imageSrc(item.image))}" alt="${escapeAttr(item.name)}">` : ""}</div>
           <div class="info">
             <div class="name">${escapeHtml(item.name)}</div>
             <div class="qty-controls">
@@ -45,6 +45,13 @@
     document.getElementById("sumTax").textContent = summary.tax.toFixed(2);
     document.getElementById("sumTotal").textContent = summary.total.toFixed(2);
     if (payBtn) payBtn.disabled = summary.items.length === 0;
+    const loginPayBtn = document.getElementById("loginToPayBtn");
+    if (loginPayBtn) {
+      const empty = summary.items.length === 0;
+      loginPayBtn.classList.toggle("is-disabled", empty);
+      if (empty) loginPayBtn.setAttribute("aria-disabled", "true");
+      else loginPayBtn.removeAttribute("aria-disabled");
+    }
 
     const badge = document.querySelector(".cart-count");
     if (badge) {
@@ -61,6 +68,17 @@
     const div = document.createElement("div");
     div.textContent = str;
     return div.innerHTML;
+  }
+
+  function escapeAttr(str) {
+    return escapeHtml(String(str)).replace(/"/g, "&quot;");
+  }
+
+  // Admin uploads are saved as "uploads/products/xxx.jpg"; older images are just a file name.
+  function imageSrc(img) {
+    img = (img || "").trim();
+    if (!img) return "";
+    return img.includes("/") ? img : "assets/images/products/" + img;
   }
 
   document.querySelectorAll(".js-add-cart").forEach((btn) => {

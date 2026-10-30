@@ -79,8 +79,12 @@ include __DIR__ . '/includes/header.php';
       </form>
     </div>
     <div>
-      <div class="img-placeholder" style="height:260px; margin-bottom:20px;">SITE / TEAM IMAGE</div>
-      <div class="footer-map" style="height:160px;"><div class="img-placeholder" style="min-height:160px;">MAP</div></div>
+      <div style="height:260px; margin-bottom:20px; border-radius:var(--radius-sm); overflow:hidden;">
+        <img src="assets/images/<?= $type === 'maintenance' ? 'maintenance.jpg' : 'installation.jpg' ?>" alt="<?= htmlspecialchars($type_labels[$type]) ?>" style="width:100%; height:100%; object-fit:cover; display:block;">
+      </div>
+      <div class="footer-map" style="height:220px;">
+        <iframe src="<?= htmlspecialchars(MAP_EMBED_URL) ?>" width="100%" height="100%" style="border:0;" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade" title="Location map"></iframe>
+      </div>
       <p class="section-sub"><?= htmlspecialchars(SITE_ADDRESS) ?></p>
     </div>
   </div>

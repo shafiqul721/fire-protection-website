@@ -1,11 +1,11 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
 require_login();
-require_once __DIR__ . '/config/stripe.php';
+require_once __DIR__ . '/admin/includes/ensure-schema.php';
+ensure_admin_schema($pdo);
 
 $user = current_user();
 $orderId = (int)($_POST['order_id'] ?? 0);
-$reason = trim($_POST['reason'] ?? '');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || $orderId <= 0) {
     header('Location: home.php');
@@ -22,49 +22,63 @@ if (!$order) {
 }
 
 // Re-check eligibility server-side (never trust the button being shown client-side).
-$canCancel = $order['status'] === 'paid' && in_array($order['delivery_status'], ['processing', 'shipped'], true);
-
-if (!$canCancel) {
+// A customer can only *request* cancellation: the order must be paid, not yet delivered,
+// and must not already have a cancellation request. The admin makes the final call.
+$cancelStatus = $order['cancel_status'] ?? 'none';
+if ($order['status'] !== 'paid' || $order['delivery_status'] === 'delivered') {
     flash_set('order_error', 'This order can no longer be cancelled online — it is already ' . $order['delivery_status'] . '. Please contact us directly.');
     header('Location: order.php?id=' . $orderId);
     exit;
 }
-
-if (empty($order['stripe_payment_intent_id'])) {
-    flash_set('order_error', 'Could not find the original payment to refund. Please contact support.');
+if ($cancelStatus !== 'none') {
+    flash_set('order_error', $cancelStatus === 'requested'
+        ? 'You have already submitted a cancellation request for this order. Please wait for our team to review it.'
+        : 'A cancellation request for this order has already been reviewed. Please contact us directly.');
     header('Location: order.php?id=' . $orderId);
     exit;
 }
 
-// Issue the refund via Stripe's REST API.
-// Note: Stripe accepting this request only means the refund has been *initiated* —
-// the money typically takes 5–10 business days to actually reach the customer's
-// original payment method. So we never tell the customer it's "refunded" yet.
-$ch = curl_init('https://api.stripe.com/v1/refunds');
-curl_setopt_array($ch, [
-    CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_POST => true,
-    CURLOPT_POSTFIELDS => http_build_query([
-        'payment_intent' => $order['stripe_payment_intent_id'],
-        'reason' => 'requested_by_customer',
-    ]),
-    CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . STRIPE_SECRET_KEY],
-]);
-$response = curl_exec($ch);
-$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-$refund = json_decode($response, true);
+// A strict, mandatory reason: pick a category AND explain it in your own words.
+$allowedCategories = [
+    'Ordered by mistake',
+    'Found a better price elsewhere',
+    'No longer needed',
+    'Ordered wrong item or quantity',
+    'Delivery taking too long',
+    'Payment or billing issue',
+    'Other (explain below)',
+];
+$category = trim($_POST['reason_category'] ?? '');
+$details = trim(preg_replace('/\s+/', ' ', $_POST['reason_details'] ?? ''));
 
-if ($httpCode !== 200 || empty($refund['id'])) {
-    flash_set('order_error', 'The refund could not be processed automatically. Please contact support — no changes were made to your order.');
+$error = null;
+if (!in_array($category, $allowedCategories, true)) {
+    $error = 'Please choose a reason for cancelling this order.';
+} elseif (mb_strlen($details) < 15 || count(explode(' ', $details)) < 3) {
+    $error = 'Please explain your reason in at least 15 characters (a short sentence) so our team can review your request.';
+} elseif (mb_strlen($details) > 200) {
+    $error = 'Please keep your explanation under 200 characters.';
+}
+if ($error) {
+    flash_set('order_error', $error);
     header('Location: order.php?id=' . $orderId);
     exit;
 }
 
-// Order is cancelled now; the refund itself is still "processing" until Stripe
-// actually settles it (a webhook or admin step would later flip this to "completed").
-$stmt = $pdo->prepare('UPDATE orders SET status = "cancelled", refund_status = "processing", cancel_reason = ? WHERE id = ?');
-$stmt->execute([$reason !== '' ? $reason : null, $orderId]);
+$reason = $category . ' — ' . $details;
 
-flash_set('order_success', 'Your order has been cancelled. A refund of RM ' . number_format($order['total'], 2) . ' has been initiated and is being processed — it should appear in your original payment method within 5–10 business days.');
+// No refund yet. Money only moves once an admin approves (see admin/ajax/order-action.php).
+// The WHERE clause re-checks the rules atomically so a double-click can't create two requests.
+$stmt = $pdo->prepare(
+    'UPDATE orders SET cancel_status = "requested", cancel_reason = ?, cancel_requested_at = NOW(), cancel_reject_reason = NULL
+     WHERE id = ? AND status = "paid" AND delivery_status <> "delivered" AND cancel_status = "none"'
+);
+$stmt->execute([$reason, $orderId]);
+
+if ($stmt->rowCount() === 0) {
+    flash_set('order_error', 'Your request could not be submitted because the order status just changed. Please refresh and try again.');
+} else {
+    flash_set('order_success', 'Your cancellation request has been submitted. Our team will review it — a refund is only issued if the request is approved before the item is delivered.');
+}
 header('Location: order.php?id=' . $orderId);
 exit;
