@@ -94,6 +94,9 @@ $lowStock = $pdo->query("SELECT * FROM products WHERE stock <= reorder_level ORD
 // staff list for the assign dropdown in the appointment modal
 $staffList = $pdo->query("SELECT id, name FROM users WHERE role IN ('staff','admin') ORDER BY name")->fetchAll();
 
+$successMsg = admin_flash_get('success');
+$errorMsg = admin_flash_get('error');
+
 include __DIR__ . '/includes/admin-head.php';
 include __DIR__ . '/includes/admin-shell-open.php';
 ?>
@@ -105,6 +108,9 @@ include __DIR__ . '/includes/admin-shell-open.php';
     <a href="dashboard.php?export=1" class="abtn"><?= admin_icon('download', 15) ?> Export</a>
   </div>
 </div>
+
+<?php if ($successMsg): ?><div class="alert alert-success"><?= htmlspecialchars($successMsg) ?></div><?php endif; ?>
+<?php if ($errorMsg): ?><div class="alert alert-error"><?= htmlspecialchars($errorMsg) ?></div><?php endif; ?>
 
 <div class="stat-row">
   <div class="stat-card">
@@ -198,15 +204,23 @@ include __DIR__ . '/includes/admin-shell-open.php';
       <div class="mfield"><label>Client Notes</label><div class="value-box"><?= htmlspecialchars($a['comments'] ?: '—') ?></div></div>
       <div class="mfield"><label>Assign Lead Engineer / Inspector</label>
         <select name="assigned_staff_id">
-          <option value="">-- Unassigned --</option>
+          <option value="">-- Choose staff (required to confirm) --</option>
           <?php foreach ($staffList as $s): ?><option value="<?= $s['id'] ?>"><?= htmlspecialchars($s['name']) ?></option><?php endforeach; ?>
         </select>
       </div>
       <div class="modal-actions">
         <button type="submit" name="action" value="decline" class="abtn abtn-danger">Decline</button>
-        <button type="submit" name="action" value="confirm" class="abtn abtn-primary">Confirm &amp; Notify Client</button>
+        <button type="submit" name="action" value="confirm" class="abtn abtn-primary" onclick="return requireStaff(this)">Confirm &amp; Notify Client</button>
       </div>
     </form>
   </div>
 </div>
 <?php endforeach; ?>
+
+<script>
+function requireStaff(btn) {
+  var sel = btn.form.querySelector('select[name="assigned_staff_id"]');
+  if (!sel.value) { alert('Please choose the staff member who will handle this appointment before confirming.'); sel.focus(); return false; }
+  return true;
+}
+</script>
