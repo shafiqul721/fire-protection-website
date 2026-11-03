@@ -104,12 +104,17 @@ include __DIR__ . '/includes/admin-shell-open.php';
 <tbody>
     <?php foreach ($staff as $s): $isBusy = (int) $s['active_tasks'] > 0; ?>
       <tr data-status="<?= $isBusy ? 'assigned' : 'available' ?>">
-        <td><?= htmlspecialchars($s['name']) ?></td>
-        <td><?= htmlspecialchars($s['email']) ?></td>
-        <td><?= htmlspecialchars(ucfirst($s['role'])) ?></td>
-        <td><?= (int) $s['active_tasks'] ?></td>
-        <td><span class="status-pill <?= $isBusy ? 'status-assigned' : 'status-ok' ?>"><?= $isBusy ? 'Assigned' : 'Available' ?></span></td>
-        <td><button class="abtn abtn-sm" data-modal-open="assign-<?= (int) $s['id'] ?>">Assign Task</button></td>
+                <td style="white-space:nowrap;">
+          <button class="abtn abtn-sm" data-modal-open="assign-<?= (int) $s['id'] ?>">Assign Task</button>
+          <?php if ($isAdmin && (int) $s['id'] !== (int) $me['id']): ?>
+            <form method="POST" action="ajax/staff-action.php" style="display:inline;" onsubmit="return confirm('Remove this staff account? Their assigned tasks will also be deleted. This cannot be undone.');">
+              <input type="hidden" name="action" value="remove_staff">
+              <input type="hidden" name="staff_id" value="<?= (int) $s['id'] ?>">
+              <input type="hidden" name="redirect" value="staff.php">
+              <button type="submit" class="abtn abtn-sm abtn-danger">Remove</button>
+            </form>
+          <?php endif; ?>
+        </td>
       </tr>
     <?php endforeach; ?>
     <?php if (!$staff): ?><tr><td colspan="6" style="text-align:center;color:#888;">No staff accounts yet.</td></tr><?php endif; ?>

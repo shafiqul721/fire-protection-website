@@ -44,10 +44,12 @@ if ($action === 'add_staff') {
             if ($adminCount <= 1) {
                 admin_flash_set('error', 'Cannot remove the last remaining Admin account.');
             } else {
+                $pdo->prepare('UPDATE appointments SET assigned_staff_id = NULL WHERE assigned_staff_id = ?')->execute([$targetId]);
                 $pdo->prepare('DELETE FROM users WHERE id = ?')->execute([$targetId]);
                 admin_flash_set('success', 'Account removed.');
             }
         } else {
+            $pdo->prepare('UPDATE appointments SET assigned_staff_id = NULL WHERE assigned_staff_id = ?')->execute([$targetId]);
             $pdo->prepare('DELETE FROM users WHERE id = ?')->execute([$targetId]);
             admin_flash_set('success', 'Staff account removed.');
         }
