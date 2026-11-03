@@ -110,3 +110,7 @@ ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS email VARCHAR(150) NULL, A
 -- (IF NOT EXISTS works on MariaDB/XAMPP. On MySQL 8, remove it.)
 USE kaiser_fire;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS image VARCHAR(255) NULL;
+
+  ALTER TABLE appointments
+    ADD CONSTRAINT fk_appt_staff
+    FOREIGN KEY (assigned_staff_id) REFERENCES users(id) ON DELETE SET NULL;
