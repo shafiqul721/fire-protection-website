@@ -25,6 +25,32 @@ $applications = $pdo->query("SELECT id, name, job_position FROM job_applications
 $me = current_admin();
 $isAdmin = $me['role'] === 'admin';
 
+$now = time();
+
+$totalStaff = count($staff);
+$busyStaff = 0;
+foreach ($staff as $row) { if ((int) $row['active_tasks'] > 0) $busyStaff++; }
+
+$tasks = $pdo->query("
+  SELECT st.*, u.name AS staff_name,
+         ja.name AS applicant_name, ja.job_position AS applicant_position
+  FROM staff_tasks st
+  JOIN users u ON u.id = st.staff_id
+  LEFT JOIN job_applications ja ON ja.id = st.related_application_id
+  ORDER BY (st.status = 'completed'), st.due_at IS NULL, st.due_at ASC
+")->fetchAll();
+
+$openTasks = 0; $overdueTasks = 0;
+foreach ($tasks as $row) {
+    if ($row['status'] !== 'completed') {
+        $openTasks++;
+        if ($row['due_at'] && strtotime($row['due_at']) < $now) $overdueTasks++;
+    }
+}
+
+$priorityClass = ['High' => 'status-out', 'Medium' => 'status-low', 'Low' => 'status-ok'];
+$statusLabels  = ['assigned' => 'Assigned', 'in_progress' => 'In progress', 'completed' => 'Completed'];
+
 include __DIR__ . '/includes/admin-head.php';
 include __DIR__ . '/includes/admin-shell-open.php';
 ?>
@@ -33,7 +59,7 @@ include __DIR__ . '/includes/admin-shell-open.php';
   <h2>Staff Management</h2>
   <div class="actions">
     <button class="abtn" data-modal-open="add-staff"><?= admin_icon('plus', 15) ?> Add Staff</button>
-    <button class="abtn abtn-primary" data-modal-open="assign-task"><?= admin_icon('plus', 15) ?> Assign Task</button>
+    <button class="abtn abtn-primary" data-modal-open="assign-blank"><?= admin_icon('plus', 15) ?> Assign Task</button>
   </div>
 </div>
 
@@ -74,8 +100,8 @@ include __DIR__ . '/includes/admin-shell-open.php';
 <div class="panel" style="margin-bottom:22px;">
   <h3>Team</h3>
   <table id="staff-table">
-    <tr><th>Name</th><th>Email</th><th>Role</th><th>Open Tasks</th><th>Status</th><th></th></tr>
-    <tbody>
+    <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Open Tasks</th><th>Status</th><th></th></tr></thead>
+<tbody>
     <?php foreach ($staff as $s): $isBusy = (int) $s['active_tasks'] > 0; ?>
       <tr data-status="<?= $isBusy ? 'assigned' : 'available' ?>">
         <td><?= htmlspecialchars($s['name']) ?></td>
@@ -83,7 +109,7 @@ include __DIR__ . '/includes/admin-shell-open.php';
         <td><?= htmlspecialchars(ucfirst($s['role'])) ?></td>
         <td><?= (int) $s['active_tasks'] ?></td>
         <td><span class="status-pill <?= $isBusy ? 'status-assigned' : 'status-ok' ?>"><?= $isBusy ? 'Assigned' : 'Available' ?></span></td>
-        <td><button class="abtn abtn-sm" data-modal-open="assign-task" data-assign-staff="<?= (int) $s['id'] ?>">Assign Task</button></td>
+        <td><button class="abtn abtn-sm" data-modal-open="assign-<?= (int) $s['id'] ?>">Assign Task</button></td>
       </tr>
     <?php endforeach; ?>
     <?php if (!$staff): ?><tr><td colspan="6" style="text-align:center;color:#888;">No staff accounts yet.</td></tr><?php endif; ?>
@@ -103,8 +129,8 @@ include __DIR__ . '/includes/admin-shell-open.php';
 <div class="panel">
   <h3>Task Tracker</h3>
   <table id="task-table">
-    <tr><th>Staff</th><th>Task</th><th>Category</th><th>Priority</th><th>Due</th><th>Status</th><th style="min-width:130px;">Progress</th><th></th></tr>
-    <tbody>
+    <thead><tr><th>Staff</th><th>Task</th><th>Category</th><th>Priority</th><th>Due</th><th>Status</th><th style="min-width:130px;">Progress</th><th></th></tr></thead>
+<tbody>
     <?php foreach ($tasks as $t):
         $overdue = $t['status'] !== 'completed' && $t['due_at'] && strtotime($t['due_at']) < $now;
     ?>
@@ -127,7 +153,7 @@ include __DIR__ . '/includes/admin-shell-open.php';
           <div class="progress-track"><div class="progress-fill" style="width:<?= (int) $t['progress'] ?>%"></div></div>
           <small><?= (int) $t['progress'] ?>%</small>
         </td>
-        <td><button class="abtn abtn-sm" data-modal-open="task-<?= (int) $t['id'] ?>">Update</button></td>
+        <td><button class="abtn abtn-sm" data-modal-open="assign-<?= (int) $t['staff_id'] ?>">Update</button></td>
       </tr>
     <?php endforeach; ?>
     <?php if (!$tasks): ?><tr><td colspan="8" style="text-align:center;color:#888;">No tasks assigned yet. Use "Assign Task" to create one.</td></tr><?php endif; ?>
