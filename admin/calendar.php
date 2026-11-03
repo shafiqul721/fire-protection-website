@@ -44,7 +44,7 @@ include __DIR__ . '/includes/admin-shell-open.php';
 
 <div class="cal-quickadd">
   <label for="qa-date" class="cal-qa-label">Add a task for:</label>
-  <input type="date" id="qa-date" class="cal-qa-date">
+  <input type="date" id="qa-date" class="cal-qa-date" min="<?= date('Y-m-d') ?>">
   <button type="button" class="abtn abtn-sm abtn-primary" onclick="quickAddNote()">+ Add</button>
 </div>
 
