@@ -4,9 +4,9 @@
  */
 define('SITE_NAME', 'Kaiser Asage');           // <-- confirm/replace with the real company name
 define('SITE_URL', 'http://localhost/KaiserAsage');          // <-- change to match your XAMPP folder name
-define('SITE_EMAIL', 'info@kaiser.com');
-define('SITE_PHONE', '+6.019.351.0880');
-define('SITE_FAX', '+6.03.5633.8880');
+define('SITE_EMAIL', 'info@kaiser.my');
+define('SITE_PHONE', '+60 19-351 0880');
+define('SITE_FAX', '+60 3-5633 8880');
 define('SITE_ADDRESS', 'No. 16B Jalan USJ 10/1B, Taipan Business Centre, Subang Jaya, 47620, Selangor, Malaysia');
 define('MAP_EMBED_URL', 'https://www.google.com/maps?q=' . urlencode(SITE_ADDRESS) . '&output=embed');
 

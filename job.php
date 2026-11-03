@@ -6,23 +6,8 @@ require_once __DIR__ . '/config/app.php';
 $errors = [];   // field_name => message, keyed so we can show inline messages
 $user = current_user();
 
-// Current job openings — edit this array to add/remove listings.
-$openings = [
-    [
-        'title' => 'Admin & Accounts Assistant',
-        'type' => 'Intern / Part-Time',
-        'company' => 'Kaiser Asage Sdn Bhd — Fire Protection System',
-        'location' => 'USJ 10, Taipan',
-        'salary' => 'Negotiable',
-        'duration' => '6 months',
-        'start' => 'ASAP (preferably August 2026)',
-        'requirements' => [
-            'Interested in Admin / Account work',
-            'Available for Intern or Part-Time placement',
-            'Willing to train alongside existing Account staff before maternity cover begins',
-        ],
-    ],
-];
+// Current job openings — edit includes/job-openings.php to add/remove listings.
+$openings = require __DIR__ . '/includes/job-openings.php';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $name = trim($_POST['name'] ?? '');

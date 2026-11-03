@@ -2,6 +2,9 @@
 // WhatsApp link built from SITE_PHONE (digits only, e.g. +6.019.351.0880 -> 60193510880)
 $whatsapp_number = preg_replace('/\D/', '', SITE_PHONE);
 $whatsapp_link = 'https://wa.me/' . $whatsapp_number . '?text=' . rawurlencode('Hello ' . SITE_NAME . ', I would like to enquire about your services.');
+
+// Gmail compose link built from SITE_EMAIL (opens Gmail in a new tab with subject and message filled in)
+$email_link = 'https://mail.google.com/mail/?view=cm&fs=1&to=' . rawurlencode(SITE_EMAIL) . '&su=' . rawurlencode('Enquiry - ' . SITE_NAME) . '&body=' . rawurlencode('Hello ' . SITE_NAME . ', I would like to enquire about your services.');
 ?>
 <footer class="site-footer" id="footer">
   <div class="container footer-grid">
@@ -25,9 +28,9 @@ $whatsapp_link = 'https://wa.me/' . $whatsapp_number . '?text=' . rawurlencode('
     <div class="footer-contact">
       <h4>Contact Us</h4>
       <ul>
-        <li>Email: <?= htmlspecialchars(SITE_EMAIL) ?></li>
-        <li>Tel: <a href="<?= htmlspecialchars($whatsapp_link) ?>" target="_blank" rel="noopener noreferrer" title="Chat with us on WhatsApp"><?= htmlspecialchars(SITE_PHONE) ?></a></li>
-        <li>Fax: <?= htmlspecialchars(SITE_FAX) ?></li>
+        <li><span class="contact-label">Email:</span> <a href="<?= htmlspecialchars($email_link) ?>" target="_blank" rel="noopener noreferrer" title="Send us an email"><?= htmlspecialchars(SITE_EMAIL) ?></a></li>
+        <li><span class="contact-label">Tel:</span> <a href="<?= htmlspecialchars($whatsapp_link) ?>" target="_blank" rel="noopener noreferrer" title="Chat with us on WhatsApp"><?= htmlspecialchars(SITE_PHONE) ?></a></li>
+        <li><span class="contact-label">Fax:</span> <span class="contact-value"><?= htmlspecialchars(SITE_FAX) ?></span></li>
       </ul>
     </div>
 

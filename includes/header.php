@@ -2,7 +2,7 @@
 /**
  * Shared site header.
  * Set $nav_mode before including this file:
- *   'public' -> index.php only: Home / About / Service / Contact (all anchors on index.php)
+ *   'public' -> index.php only: Home / About / Service / Job / Contact (all anchors on index.php)
  *   'full'   -> logged-in pages: Home / Services (dropdown) / Product / Job / Contact + cart icon
  *
  * Optionally set $active_page (string) to highlight the current nav item.
@@ -27,6 +27,7 @@ if (!empty($_SESSION['cart'])) {
         <a href="index.php#home" class="<?= $active_page === 'home' ? 'active' : '' ?>">Home</a>
         <a href="index.php#about">About</a>
         <a href="index.php#services">Service</a>
+        <a href="index.php#job">Job</a>
         <a href="index.php#footer">Contact</a>
       </nav>
     <?php else: ?>
