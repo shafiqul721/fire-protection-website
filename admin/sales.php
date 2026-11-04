@@ -99,28 +99,45 @@ $page_title = 'Sales & Order';
 $successMsg = admin_flash_get('success');
 $errorMsg = admin_flash_get('error');
 
-$monthRevenue = (float) $pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE status='paid' AND MONTH(created_at)=MONTH(CURDATE()) AND YEAR(created_at)=YEAR(CURDATE())")->fetchColumn();
+$monthRevenue = (float) $pdo->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE status='paid' AND fulfillment_status <> 'rejected' AND MONTH(created_at)=MONTH(CURDATE()) AND YEAR(created_at)=YEAR(CURDATE())")->fetchColumn();
 $pendingCount = (int) $pdo->query("SELECT COUNT(*) FROM orders WHERE fulfillment_status='pending' AND status='paid'")->fetchColumn();
 $approvedTodayCount = (int) $pdo->query("SELECT COUNT(*) FROM orders WHERE fulfillment_status='approved' AND DATE(created_at)=CURDATE()")->fetchColumn();
-$avgOrderValue = (float) $pdo->query("SELECT COALESCE(AVG(total),0) FROM orders WHERE status='paid'")->fetchColumn();
+$avgOrderValue = (float) $pdo->query("SELECT COALESCE(AVG(total),0) FROM orders WHERE status='paid' AND fulfillment_status <> 'rejected'")->fetchColumn();
 
-// last 6 months revenue, oldest first
-$revenueByMonth = [];
-for ($i = 5; $i >= 0; $i--) {
-    $label = date('M', strtotime("-$i months"));
-    $ym = date('Y-m', strtotime("-$i months"));
-    $stmt = $pdo->prepare("SELECT COALESCE(SUM(total),0) FROM orders WHERE status='paid' AND DATE_FORMAT(created_at,'%Y-%m') = ?");
-    $stmt->execute([$ym]);
-    $revenueByMonth[$label] = (float) $stmt->fetchColumn();
+// ---- Revenue chart: 6 months ending at ?chart_end=YYYY-MM (default = this month), with each month's paid orders ----
+$thisMonth = date('Y-m');
+$chartEnd = (isset($_GET['chart_end']) && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $_GET['chart_end'])) ? $_GET['chart_end'] : $thisMonth;
+if ($chartEnd > $thisMonth) { $chartEnd = $thisMonth; }
+$endTs = strtotime($chartEnd . '-01');
+$monthData = [];
+for ($k = 5; $k >= 0; $k--) {
+    $ts = strtotime("-$k months", $endTs);
+    $monthData[date('Y-m', $ts)] = ['label' => date('F Y', $ts), 'short' => date('M', $ts), 'total' => 0.0, 'count' => 0, 'orders' => []];
 }
-$maxRevenue = max(array_merge(array_values($revenueByMonth), [1]));
+$rangeStart = array_key_first($monthData) . '-01';
+$rangeEnd = date('Y-m-d', strtotime('+1 month', $endTs));
+$mstmt = $pdo->prepare("SELECT o.id, o.total, o.created_at, u.name FROM orders o JOIN users u ON u.id = o.user_id
+    WHERE o.status = 'paid' AND o.fulfillment_status <> 'rejected' AND o.created_at >= ? AND o.created_at < ? ORDER BY o.created_at DESC");
+$mstmt->execute([$rangeStart, $rangeEnd]);
+foreach ($mstmt as $r) {
+    $ym = date('Y-m', strtotime($r['created_at']));
+    if (!isset($monthData[$ym])) { continue; }
+    $monthData[$ym]['total'] += (float) $r['total'];
+    $monthData[$ym]['count']++;
+    $monthData[$ym]['orders'][] = ['id' => sprintf('#ORD-%04d', $r['id']), 'customer' => $r['name'], 'total' => (float) $r['total'], 'date' => date('M j, g:i A', strtotime($r['created_at']))];
+}
+$maxRevenue = max(array_merge(array_column($monthData, 'total'), [1]));
+$prevEnd = date('Y-m', strtotime('-6 months', $endTs));
+$nextEnd = min($thisMonth, date('Y-m', strtotime('+6 months', $endTs)));
+$canGoNext = $chartEnd < $thisMonth;
+$monthLabels = array_column($monthData, 'label');
 
 $isAdmin = current_admin()['role'] === 'admin';
 
 $topProducts = $pdo->query("
   SELECT p.name, SUM(oi.quantity) AS qty
   FROM order_items oi JOIN products p ON p.id = oi.product_id
-  JOIN orders o ON o.id = oi.order_id AND o.status = 'paid'
+  JOIN orders o ON o.id = oi.order_id AND o.status = 'paid' AND o.fulfillment_status <> 'rejected'
   GROUP BY p.id ORDER BY qty DESC LIMIT 5
 ")->fetchAll();
 
@@ -163,15 +180,29 @@ include __DIR__ . '/includes/admin-shell-open.php';
 
 <div class="panel-row">
   <div class="panel">
-    <h3>Revenue Trends (last 6 months)</h3>
-    <div class="bar-chart">
-      <?php foreach ($revenueByMonth as $label => $val): $h = $maxRevenue > 0 ? max(6, round(($val / $maxRevenue) * 130)) : 6; ?>
-        <div class="bar-wrap">
-          <div class="bar" style="height:<?= $h ?>px;" title="RM <?= number_format($val, 2) ?>"></div>
-          <div class="bar-label"><?= $label ?></div>
+    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+      <h3 style="margin:0;">Revenue Trends</h3>
+      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+        <a class="abtn abtn-sm" href="sales.php?chart_end=<?= $prevEnd ?>">&larr; Earlier</a>
+        <span style="font-size:12.5px; color:var(--color-text-muted);"><?= htmlspecialchars(reset($monthLabels)) ?> – <?= htmlspecialchars(end($monthLabels)) ?></span>
+        <?php if ($canGoNext): ?>
+          <a class="abtn abtn-sm" href="sales.php?chart_end=<?= $nextEnd ?>">Later &rarr;</a>
+          <a class="abtn abtn-sm" href="sales.php">Today</a>
+        <?php endif; ?>
+      </div>
+    </div>
+    <div class="bar-chart rev-chart">
+      <?php foreach ($monthData as $ym => $m): $h = max(6, round(($m['total'] / $maxRevenue) * 110)); ?>
+        <div class="bar-wrap rev-bar<?= $ym === $chartEnd ? ' selected' : '' ?>" data-ym="<?= $ym ?>" tabindex="0" role="button" aria-label="<?= htmlspecialchars($m['label']) ?> sales">
+          <div class="bar-tip"><strong><?= htmlspecialchars($m['label']) ?></strong><br>RM <?= number_format($m['total'], 2) ?><br><?= $m['count'] ?> paid order<?= $m['count'] == 1 ? '' : 's' ?></div>
+          <div class="bar-val"><?= $m['total'] > 0 ? 'RM ' . number_format($m['total'], 0) : '' ?></div>
+          <div class="bar" style="height:<?= $h ?>px;"></div>
+          <div class="bar-label"><?= $m['short'] ?></div>
         </div>
       <?php endforeach; ?>
     </div>
+    <p class="form-note" style="margin:12px 0 0;">Hover a bar for the total. Click a bar to see that month's paid orders. Use Earlier / Later to move through the months.</p>
+    <div id="month-detail" style="margin-top:14px;"></div>
   </div>
   <div class="panel">
     <h3>Top Selling Equipment</h3>
@@ -359,4 +390,47 @@ function applyReasonPreset(orderId) {
     text.focus();
   }
 }
+</script>
+
+<style>
+  .rev-chart { height: 210px; }
+  .rev-bar { position: relative; cursor: pointer; outline: none; }
+  .rev-bar .bar { transition: filter .12s ease, transform .12s ease; }
+  .rev-bar:hover .bar, .rev-bar:focus .bar { filter: brightness(1.1); transform: scaleX(1.12); }
+  .rev-bar.selected .bar-label { color: var(--color-red); font-weight: 700; }
+  .rev-bar.selected .bar { box-shadow: 0 0 0 3px rgba(192,21,44,.25); }
+  .bar-val { font-size: 10.5px; color: var(--color-text-muted); min-height: 13px; white-space: nowrap; }
+  .bar-tip { display: none; position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); background: #1c1b1f; color: #fff; font-size: 11.5px; line-height: 1.45; padding: 8px 10px; border-radius: 8px; white-space: nowrap; z-index: 20; text-align: center; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+  .rev-bar:hover .bar-tip, .rev-bar:focus .bar-tip { display: block; }
+</style>
+<script>
+window.MONTH_DATA = <?= json_encode($monthData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+(function () {
+  var data = window.MONTH_DATA || {}, box = document.getElementById('month-detail');
+  if (!box) return;
+  function rm(n) { return 'RM ' + Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function cell(row, text, cls) { var td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; row.appendChild(td); }
+  function show(ym) {
+    var m = data[ym]; if (!m) return;
+    box.innerHTML = '';
+    var h = document.createElement('div');
+    h.style.cssText = 'font-weight:700; margin-bottom:8px;';
+    h.textContent = m.label + ' — ' + m.count + ' paid order' + (m.count === 1 ? '' : 's') + ', ' + rm(m.total);
+    box.appendChild(h);
+    if (!m.orders.length) { var p = document.createElement('p'); p.className = 'form-note'; p.textContent = 'No paid orders in this month.'; box.appendChild(p); return; }
+    var t = document.createElement('table');
+    var head = document.createElement('tr');
+    ['Order', 'Customer', 'Date', 'Total'].forEach(function (x, i) { var th = document.createElement('th'); th.textContent = x; if (i === 3) th.className = 'num'; head.appendChild(th); });
+    t.appendChild(head);
+    m.orders.forEach(function (o) { var r = document.createElement('tr'); cell(r, o.id); cell(r, o.customer); cell(r, o.date); cell(r, rm(o.total), 'num'); t.appendChild(r); });
+    box.appendChild(t);
+  }
+  var bars = document.querySelectorAll('.rev-bar');
+  function select(el) { bars.forEach(function (x) { x.classList.remove('selected'); }); el.classList.add('selected'); show(el.getAttribute('data-ym')); }
+  bars.forEach(function (el) {
+    el.addEventListener('click', function () { select(el); });
+    el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(el); } });
+  });
+  var sel = document.querySelector('.rev-bar.selected'); if (sel) show(sel.getAttribute('data-ym'));
+})();
 </script>
