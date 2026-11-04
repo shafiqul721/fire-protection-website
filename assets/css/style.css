@@ -234,6 +234,9 @@ ul { padding: 0; margin: 0; list-style: none; }
 .footer-grid p, .footer-grid a { color: rgba(255,255,255,.68); font-size: 14px; }
 .footer-grid ul li { margin-bottom: 10px; }
 .footer-grid a:hover { color: var(--color-orange); }
+.footer-contact li { font-size: 14px; }
+.footer-contact .contact-label { color: #fff; font-weight: 600; display: inline-block; min-width: 48px; }
+.footer-contact .contact-value { color: rgba(255,255,255,.68); }
 .footer-brand p { max-width: 280px; color: rgba(255,255,255,.6); }
 .footer-map { height: 260px; border-radius: var(--radius-sm); overflow: hidden; margin-bottom: 12px; }
 .footer-bottom {
@@ -477,7 +480,7 @@ ul { padding: 0; margin: 0; list-style: none; }
 /* ---------- Login / Register split panel ---------- */
 .auth-shell { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #f6f5f3 0%, #fdeade 100%); padding: 40px 20px; }
 .auth-card {
-  position: relative; width: 900px; max-width: 100%; min-height: 560px; background: #fff;
+  position: relative; width: 900px; max-width: 100%; min-height: 640px; background: #fff;
   border-radius: var(--radius-lg); box-shadow: 0 30px 60px rgba(28,27,31,.18); overflow: hidden;
 }
 .auth-form-container { position: absolute; top: 0; height: 100%; width: 50%; transition: all .6s ease-in-out; padding: 56px 48px; display: flex; flex-direction: column; justify-content: center; background: #fff; }
@@ -577,4 +580,39 @@ ul { padding: 0; margin: 0; list-style: none; }
 @media (max-width: 480px) {
   .promo-img { height: 160px; }
   .promo-body { padding: 20px; }
+}
+
+/* ---------- Appointment: address section (separate fields) ---------- */
+.address-section { margin: 10px 0 8px; padding-top: 22px; border-top: 1px solid var(--color-border); }
+.address-heading { font-size: 17px; margin-bottom: 4px; }
+.address-section .req { color: var(--color-red); }
+.address-section .opt { color: var(--color-text-muted); font-weight: 400; font-size: 12px; }
+.field input[readonly] { background: #efedea; color: var(--color-text-muted); cursor: not-allowed; }
+.field-hint { font-size: 12.5px; color: var(--color-text-muted); margin-top: 6px; }
+.field-hint:empty { display: none; }
+@media (max-width: 560px) {
+  .address-section .field-row { grid-template-columns: 1fr; gap: 0; }
+}
+
+/* ---------- Job teaser on the public index page ---------- */
+.job-teaser { max-width: 760px; margin: 0 auto; }
+.opening-card.compact { padding: 20px 26px; margin-bottom: 14px; }
+.opening-card.compact .opening-head h3 { margin-bottom: 8px; }
+.job-teaser-meta { font-size: 13.5px; color: var(--color-text-muted); margin: 14px 0 0; }
+.job-teaser-meta strong { color: var(--color-charcoal); font-weight: 600; }
+.job-teaser-note { text-align: center; font-size: 14px; color: var(--color-text-muted); margin-top: 22px; }
+.job-teaser-note a { color: var(--color-red); font-weight: 600; }
+.job-teaser-note a:hover { text-decoration: underline; }
+
+/* ---------- Anti-bot math check (login / register) ---------- */
+.captcha-field label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.captcha-q {
+  display: inline-block; background: var(--color-orange-soft); color: var(--color-red-dark);
+  font-family: var(--font-head); font-weight: 700; padding: 2px 12px; border-radius: 999px; letter-spacing: .04em;
+}
+/* Honeypot: invisible to people, but bots that fill every field will fill this one */
+.hp-field {
+  position: absolute !important; left: -9999px !important; top: auto !important;
+  width: 1px !important; height: 1px !important; padding: 0 !important; border: 0 !important;
+  opacity: 0 !important; pointer-events: none !important; overflow: hidden !important;
 }

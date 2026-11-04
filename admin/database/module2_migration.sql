@@ -87,9 +87,10 @@ CREATE TABLE IF NOT EXISTS maintenance_tickets (
 -- Default password for ALL seeded accounts: Password123!
 -- CHANGE THESE before putting the site anywhere near production.
 -- ---------------------------------------------------------
+INSERT INTO users (name, email, password_hash, role)
 SELECT s.name, s.email, s.password_hash, s.role
 FROM (
-    SELECT 'Admin User'    AS name, 'admin@kaiser.com' AS email, '$2y$10$P/vhCYYShdKuRB8J.99OqetPYNGvC2zqkXlBGFcImMNQ1ZeluMzN2' AS password_hash, 'admin' AS role
+    SELECT 'Admin User' AS name, 'admin@kaiser.com' AS email, '$2y$10$P/vhCYYShdKuRB8J.99OqetPYNGvC2zqkXlBGFcImMNQ1ZeluMzN2' AS password_hash, 'admin' AS role
     UNION ALL SELECT 'Alex Smith',    'alex@kaiser.com',  '$2y$10$P/vhCYYShdKuRB8J.99OqetPYNGvC2zqkXlBGFcImMNQ1ZeluMzN2', 'staff'
     UNION ALL SELECT 'John Doe',      'john@kaiser.com',  '$2y$10$P/vhCYYShdKuRB8J.99OqetPYNGvC2zqkXlBGFcImMNQ1ZeluMzN2', 'staff'
     UNION ALL SELECT 'Sarah Jenkins', 'sarah@kaiser.com', '$2y$10$P/vhCYYShdKuRB8J.99OqetPYNGvC2zqkXlBGFcImMNQ1ZeluMzN2', 'staff'
@@ -109,3 +110,7 @@ ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS email VARCHAR(150) NULL, A
 -- (IF NOT EXISTS works on MariaDB/XAMPP. On MySQL 8, remove it.)
 USE kaiser_fire;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS image VARCHAR(255) NULL;
+
+  ALTER TABLE appointments
+    ADD CONSTRAINT fk_appt_staff
+    FOREIGN KEY (assigned_staff_id) REFERENCES users(id) ON DELETE SET NULL;

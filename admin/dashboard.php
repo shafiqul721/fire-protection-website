@@ -83,7 +83,7 @@ $staffProgress = $pdo->query("
 
 // ---- Pending appointments queue ----
 // client_email comes from users so the modal never depends on an appointments.email column
-$pendingAppts = $pdo->query("
+$pendingApptRows = $pdo->query("
   SELECT a.*, u.name AS client_name, u.email AS client_email FROM appointments a
   JOIN users u ON u.id = a.user_id
   WHERE a.status = 'pending' ORDER BY a.created_at DESC LIMIT 5
@@ -162,9 +162,9 @@ include __DIR__ . '/includes/admin-shell-open.php';
     <h3>Pending Appointments Queue</h3>
     <table>
       <tr><th>Client</th><th>Type</th><th>Date</th><th></th></tr>
-      <?php if (empty($pendingAppts)): ?>
+      <?php if (empty($pendingApptRows)): ?>
         <tr><td colspan="4" class="form-note">No pending appointments.</td></tr>
-      <?php else: foreach ($pendingAppts as $a): ?>
+      <?php else: foreach ($pendingApptRows as $a): ?>
         <tr>
           <td><?= htmlspecialchars($a['client_name']) ?></td>
           <td><?= htmlspecialchars($a['service_type']) ?></td>
@@ -193,7 +193,7 @@ include __DIR__ . '/includes/admin-shell-open.php';
 
 <?php include __DIR__ . '/includes/admin-shell-close.php'; ?>
 
-<?php foreach ($pendingAppts as $a): ?>
+<?php foreach ($pendingApptRows as $a): ?>
 <div class="modal-overlay" id="modal-appt-<?= $a['id'] ?>">
   <div class="admin-modal">
     <div class="modal-head"><h3>Process Appointment Request</h3><button class="modal-close" data-modal-close><?= admin_icon('x', 16) ?></button></div>

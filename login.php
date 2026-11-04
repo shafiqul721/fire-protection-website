@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/captcha.php';   // math question + honeypot anti-bot check
 
 /* =====================================================================
  * Email validation helpers
@@ -136,6 +137,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $email = strtolower(trim($_POST['email'] ?? ''));
         $password = $_POST['password'] ?? '';
 
+        // Anti-bot check first. If it fails, the password is never even checked.
+        if ($msg = captcha_check('login', $_POST['captcha'] ?? '', $_POST['hp_check'] ?? '')) {
+            $errors['login']['captcha'] = $msg;
+        }
+
         if ($msg = email_error($email)) {
             $errors['login']['email'] = $msg;
         }
@@ -165,6 +171,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $email = strtolower(trim($_POST['email'] ?? ''));
         $password = $_POST['password'] ?? '';
 
+        // Anti-bot check first. If it fails, nothing is looked up or saved.
+        if ($msg = captcha_check('register', $_POST['captcha'] ?? '', $_POST['hp_check'] ?? '')) {
+            $errors['register']['captcha'] = $msg;
+        }
+
         if ($name === '') {
             $errors['register']['name'] = 'Please enter your name.';
         } elseif (mb_strlen($name) < 2) {
@@ -176,7 +187,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors['register']['email'] = $msg;
         } elseif ($msg = email_domain_hint($email)) {
             $errors['register']['email'] = $msg;
-        } elseif (!email_domain_resolves(substr($email, strrpos($email, '@') + 1))) {
+        } elseif (empty($errors['register']['captcha']) && !email_domain_resolves(substr($email, strrpos($email, '@') + 1))) {
             $errors['register']['email'] = "We couldn't find that email domain. Please check the spelling.";
         }
 
@@ -243,6 +254,7 @@ include __DIR__ . '/includes/head.php';
           <input type="password" name="password" placeholder="Password" class="<?= field_class($errors['register'], 'password') ?>">
           <?php field_error($errors['register'], 'password'); ?>
         </div>
+        <?php captcha_render('register', $errors['register']); ?>
         <button type="submit" class="btn btn-primary btn-block">Sign Up</button>
         <div class="auth-mobile-toggle">
           <span class="auth-small-link">Already have an account? <a href="#" data-auth-toggle="signin">Sign In</a></span>
@@ -266,6 +278,7 @@ include __DIR__ . '/includes/head.php';
           <?php field_error($errors['login'], 'password'); ?>
         </div>
         <p class="auth-small-link" style="margin-top:-8px;"><a href="#">Forgot Your Password?</a></p>
+        <?php captcha_render('login', $errors['login']); ?>
         <button type="submit" class="btn btn-primary btn-block">Sign In</button>
         <div class="auth-mobile-toggle">
           <span class="auth-small-link">New here? <a href="#" data-auth-toggle="signup">Create an Account</a></span>
@@ -407,15 +420,23 @@ include __DIR__ . '/includes/head.php';
     });
   }
 
+  // Math answer: digits only, and it must not be empty.
+  const captchaRule = (v) => /^\d{1,3}$/.test(v.trim()) ? '' : 'Please answer the math question.';
+  document.querySelectorAll('input[name="captcha"]').forEach((el) => {
+    el.addEventListener('input', () => { el.value = el.value.replace(/\D/g, '').slice(0, 3); });
+  });
+
   wireValidation(document.getElementById('loginForm'), {
     email: (v) => emailError(v),
     password: (v) => v === '' ? 'Please enter your password.' : '',
+    captcha: captchaRule,
   });
 
   wireValidation(document.getElementById('registerForm'), {
     name: (v) => v.trim().length < 2 ? 'Please enter your name.' : '',
     email: (v) => emailError(v) || emailDomainHint(v),
     password: (v) => v.length < 6 ? 'Password must be at least 6 characters.' : '',
+    captcha: captchaRule,
   });
 </script>
 </body>

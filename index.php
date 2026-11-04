@@ -13,6 +13,12 @@ $services = [
   ['slug' => 'supply', 'title' => 'Fire Equipment Supply & Sales', 'text' => 'Extinguishers, exit signs, dry risers and clean-agent hardware for building fire protection.', 'img' => 'assets/images/supply.jpg'],
 ];
 
+// Job openings (shared with job.php) + where the buttons should lead.
+// job.php / home.php need a login, so guests are sent to login first and then bounced to the right page.
+$openings = require __DIR__ . '/includes/job-openings.php';
+$job_link = is_logged_in() ? 'job.php' : 'login.php?redirect=' . urlencode('job.php');
+$home_link = is_logged_in() ? 'home.php' : 'login.php?redirect=' . urlencode('home.php');
+
 include __DIR__ . '/includes/head.php';
 include __DIR__ . '/includes/header.php';
 ?>
@@ -94,6 +100,44 @@ include __DIR__ . '/includes/header.php';
         </div>
       </div>
       <?php endforeach; ?>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== JOB / CAREERS (simplified) ===================== -->
+<section class="section" id="job">
+  <div class="container">
+    <div class="text-center" style="margin-bottom:36px;">
+      <span class="eyebrow">Careers</span>
+      <h2 class="section-title">Join Our Team</h2>
+      <p class="section-sub text-center">We're always looking for people who want to grow with a fire protection company. Here's what's open right now.</p>
+    </div>
+    <div class="job-teaser">
+      <?php if (!empty($openings)): ?>
+        <?php foreach ($openings as $job): ?>
+        <div class="opening-card compact">
+          <div class="opening-head">
+            <div>
+              <h3><?= htmlspecialchars($job['title']) ?></h3>
+              <span class="opening-badge"><?= htmlspecialchars($job['type']) ?></span>
+            </div>
+            <a href="<?= htmlspecialchars($job_link) ?>" class="btn btn-accent btn-sm">View &amp; Apply</a>
+          </div>
+          <p class="job-teaser-meta">
+            <strong>Location:</strong> <?= htmlspecialchars($job['location']) ?> &nbsp;&middot;&nbsp;
+            <strong>Duration:</strong> <?= htmlspecialchars($job['duration']) ?> &nbsp;&middot;&nbsp;
+            <strong>Salary:</strong> <?= htmlspecialchars($job['salary']) ?>
+          </p>
+        </div>
+        <?php endforeach; ?>
+        <p class="job-teaser-note">
+          Want the full details? Go to the <a href="<?= htmlspecialchars($job_link) ?>">Job&nbsp;page</a> to read the requirements and apply,
+          or explore everything from your <a href="<?= htmlspecialchars($home_link) ?>">Home&nbsp;page</a>.
+          <?php if (!is_logged_in()): ?><br><span style="font-size:13px;">A free account (login) is needed to apply.</span><?php endif; ?>
+        </p>
+      <?php else: ?>
+        <p class="section-sub text-center" style="margin:0 auto;">There are no openings at the moment — please check back soon.</p>
+      <?php endif; ?>
     </div>
   </div>
 </section>
