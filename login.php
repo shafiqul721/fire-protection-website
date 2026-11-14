@@ -176,10 +176,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors['register']['captcha'] = $msg;
         }
 
-        if ($name === '') {
-            $errors['register']['name'] = 'Please enter your name.';
-        } elseif (mb_strlen($name) < 2) {
-            $errors['register']['name'] = 'Name looks too short.';
+        if ($msg = name_error($name, 'name')) {
+            $errors['register']['name'] = $msg;
         }
 
         // 1) format, 2) typo / disposable domain, 3) domain can receive mail
@@ -243,7 +241,7 @@ include __DIR__ . '/includes/head.php';
         <h2>Create Account</h2>
         <p class="form-note" style="margin-bottom:14px;">Fill in your details to register</p>
         <div class="field">
-          <input type="text" name="name" placeholder="Name" class="<?= field_class($errors['register'], 'name') ?>" value="<?= htmlspecialchars($_POST['name'] ?? '') ?>">
+          <input type="text" name="name" placeholder="Name" maxlength="60" data-name-field autocomplete="name" class="<?= field_class($errors['register'], 'name') ?>" value="<?= htmlspecialchars($_POST['name'] ?? '') ?>">
           <?php field_error($errors['register'], 'name'); ?>
         </div>
         <div class="field">
