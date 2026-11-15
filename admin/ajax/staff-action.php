@@ -11,7 +11,9 @@ if ($action === 'add_staff') {
     $password = $_POST['password'] ?? '';
     $role = in_array($_POST['role'] ?? '', ['staff', 'admin'], true) ? $_POST['role'] : 'staff';
 
-    if ($name !== '' && $email !== '' && strlen($password) >= 6) {
+    if ($msg = name_error($name, 'full name')) {
+        admin_flash_set('error', $msg);
+    } elseif ($email !== '' && strlen($password) >= 6) {
         $exists = $pdo->prepare('SELECT id FROM users WHERE email = ?');
         $exists->execute([$email]);
         if (!$exists->fetch()) {

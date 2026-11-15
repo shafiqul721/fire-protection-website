@@ -29,7 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $addr_city     = trim($_POST['addr_city'] ?? '');
     $addr_state    = trim($_POST['addr_state'] ?? '');
 
-    if ($name === '') $errors[] = 'Name is required.';
+    if ($msg = name_error($name, 'name')) $errors[] = $msg;
     if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) $errors[] = 'A valid email is required.';
     if ($phone === '') $errors[] = 'Phone number is required.';
     if (!in_array($service, $type_labels, true)) $errors[] = 'Please select a service.';
@@ -136,7 +136,7 @@ include __DIR__ . '/includes/header.php';
           <p class="section-sub" style="margin:0;">Fill in your details below and our team will confirm your preferred schedule within 2–5 working days.</p>
         </div>
         <div class="field-row">
-          <div class="field"><label for="name">Name</label><input type="text" id="name" name="name" required value="<?= old('name', $user['name']) ?>"></div>
+          <div class="field"><label for="name">Name</label><input type="text" id="name" name="name" maxlength="60" data-name-field required value="<?= old('name', $user['name']) ?>"></div>
           <div class="field"><label for="email">Email</label><input type="email" id="email" name="email" required value="<?= old('email', $user['email']) ?>"></div>
         </div>
         <div class="field"><label for="phone">Phone Number</label><input type="tel" id="phone" name="phone" required value="<?= old('phone') ?>"></div>

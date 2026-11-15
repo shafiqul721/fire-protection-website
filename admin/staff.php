@@ -143,7 +143,7 @@ include __DIR__ . '/includes/admin-shell-open.php';
     <form method="POST" action="ajax/staff-action.php">
       <input type="hidden" name="action" value="add_staff">
       <input type="hidden" name="redirect" value="staff.php">
-      <div class="mfield"><label>Full Name</label><input type="text" name="name" required></div>
+      <div class="mfield"><label>Full Name</label><input type="text" name="name" maxlength="60" data-name-field required></div>
       <div class="mfield"><label>Email</label><input type="email" name="email" required></div>
       <div class="mfield"><label>Temporary Password</label><input type="password" name="password" minlength="6" required></div>
       <div class="mfield"><label>Role</label>

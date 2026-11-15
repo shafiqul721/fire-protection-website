@@ -16,10 +16,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $position = trim($_POST['job_position'] ?? '');
     $notes = trim($_POST['notes'] ?? '');
 
-    if ($name === '') {
-        $errors['name'] = 'Please enter your full name.';
-    } elseif (mb_strlen($name) < 2) {
-        $errors['name'] = 'Name looks too short.';
+    if ($msg = name_error($name, 'full name')) {
+        $errors['name'] = $msg;
     }
 
     if ($email === '') {
@@ -135,7 +133,7 @@ include __DIR__ . '/includes/header.php';
         <div class="field-row">
           <div class="field">
             <label>Name</label>
-            <input type="text" name="name" class="<?= field_class($errors, 'name') ?>" value="<?= htmlspecialchars($_POST['name'] ?? $user['name']) ?>">
+            <input type="text" name="name" maxlength="60" data-name-field class="<?= field_class($errors, 'name') ?>" value="<?= htmlspecialchars($_POST['name'] ?? $user['name']) ?>">
             <?php field_error($errors, 'name'); ?>
           </div>
           <div class="field">

@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $note     = trim($_POST['cover_note'] ?? '');
  
     $errors = [];
-    if ($name === '' || mb_strlen($name) > 120) $errors['name'] = 'Please enter your full name.';
+    if ($msg = name_error($name, 'full name')) $errors['name'] = $msg;
     if (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 150) $errors['email'] = 'Please enter a valid email address.';
     if (!preg_match('/^[0-9+\-\s()]{7,20}$/', $phone)) $errors['phone'] = 'Please enter a valid phone number.';
     if (!in_array($position, $POSITIONS, true)) $errors['position'] = 'Please choose a position.';
@@ -133,7 +133,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <input type="hidden" name="csrf" id="csrf" value="<?= htmlspecialchars($_SESSION['resume_csrf']) ?>">
  
       <label for="name">Full name</label>
-      <input type="text" id="name" name="name" maxlength="120" required autocomplete="name">
+      <input type="text" id="name" name="name" maxlength="60" data-name-field required autocomplete="name">
       <div class="err" data-for="name"></div>
  
       <div class="row">
@@ -239,5 +239,3 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </script>
 </body>
 </html>
- 
-

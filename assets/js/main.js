@@ -137,3 +137,13 @@ if (authCard) {
 
   tracked.forEach(({ section }) => observer.observe(section));
 })();
+
+/* Name fields: block digits and special characters as the user types. */
+document.addEventListener("input", function (e) {
+  var el = e.target;
+  if (!el || !el.matches || !el.matches("input[data-name-field]")) return;
+  var cleaned = el.value
+    .replace(/[^\p{L}\p{M} .'\u2019\-]/gu, "")
+    .replace(/^[^\p{L}]+/u, "");
+  if (cleaned !== el.value) el.value = cleaned;
+});
