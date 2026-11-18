@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/admin-auth.php';
 require_admin_login();
+require_admin_role();
 
 $action = $_POST['action'] ?? '';
 $redirect = preg_match('/^[a-zA-Z0-9_\-\.\/\?=&]+$/', $_POST['redirect'] ?? '') ? $_POST['redirect'] : 'staff.php';

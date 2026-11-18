@@ -33,6 +33,15 @@ function delete_product_image(?string $relPath): void {
 }
 
 $action = $_POST['action'] ?? '';
+
+// ---- Role rules: staff may ONLY change quantities (update_stock / reorder). Everything else is Admin-only. ----
+$staffAllowed = ['update_stock', 'reorder', 'resolve_ticket'];
+if (!is_admin_role() && !in_array($action, $staffAllowed, true)) {
+    admin_flash_set('error', 'Staff accounts can only update stock quantities. Ask an Admin to add, edit or remove items.');
+    header('Location: ../inventory.php');
+    exit;
+}
+
 $redirect = preg_match('/^[a-zA-Z0-9_\-\.\/\?=&]+$/', $_POST['redirect'] ?? '') ? $_POST['redirect'] : 'inventory.php';
 
 if ($action === 'add_item') {

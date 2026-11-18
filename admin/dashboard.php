@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/admin-auth.php';
 require_admin_login();
+if (!is_admin_role()) { header('Location: my-dashboard.php'); exit; } // staff have their own dashboard
 
 // ---- CSV export (the Export button links to dashboard.php?export=1, so no extra file is needed) ----
 if (($_GET['export'] ?? '') === '1') {

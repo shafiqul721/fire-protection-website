@@ -31,7 +31,38 @@ if (!function_exists('schema_column_exists')) {
     }
 }
 
+/**
+ * Careers (job openings shown on the public site). Creates the table on first use and
+ * seeds the one opening that used to be hard-coded so the public page is never empty.
+ */
+function ensure_careers_table(PDO $pdo): void {
+    if (schema_table_exists($pdo, 'careers')) return;
+    $pdo->exec("CREATE TABLE careers (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        title VARCHAR(150) NOT NULL,
+        type VARCHAR(60) NOT NULL DEFAULT 'Full-Time',
+        location VARCHAR(150) NOT NULL DEFAULT '',
+        duration VARCHAR(80) NOT NULL DEFAULT '',
+        salary VARCHAR(80) NOT NULL DEFAULT 'Negotiable',
+        description TEXT NULL,
+        requirements TEXT NULL,
+        is_active TINYINT(1) NOT NULL DEFAULT 1,
+        created_by INT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB");
+    $pdo->prepare("INSERT INTO careers (title, type, location, duration, salary, description, requirements)
+                   VALUES (?,?,?,?,?,?,?)")
+        ->execute([
+            'Admin & Accounts Assistant', 'Intern / Part-Time', 'USJ 10, Taipan', '6 months', 'Negotiable',
+            'Support the team with day-to-day administrative and accounts tasks.',
+            "Currently studying or recently completed a diploma/degree\nBasic knowledge of Microsoft Office\nOrganised, detail-oriented and willing to learn",
+        ]);
+}
+
 function ensure_admin_schema(PDO $pdo): void {
+    ensure_careers_table($pdo);
+
     // products
     schema_add_column($pdo, 'products', 'category', "VARCHAR(100) NOT NULL DEFAULT 'General'");
     schema_add_column($pdo, 'products', 'reorder_level', "INT NOT NULL DEFAULT 5");

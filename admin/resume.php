@@ -15,8 +15,15 @@ const CV_ALLOWED = [
     'doc'  => ['application/msword', 'application/octet-stream'],
     'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip', 'application/octet-stream'],
 ];
-$POSITIONS = ['Fire Safety Engineer', 'Field Service Technician', 'Installation Technician', 'Sales Executive', 'Administrative Assistant', 'Other'];
- 
+$POSITIONS = [];
+try {
+    $POSITIONS = $pdo->query("SELECT title FROM careers WHERE is_active = 1 ORDER BY title")->fetchAll(PDO::FETCH_COLUMN);
+} catch (PDOException $e) {}
+if (!$POSITIONS) {
+    $POSITIONS = ['Fire Safety Engineer', 'Field Service Technician', 'Installation Technician', 'Sales Executive', 'Administrative Assistant'];
+}
+$POSITIONS[] = 'Other';
+$preselect = trim($_GET['position'] ?? '');
 if (empty($_SESSION['resume_csrf'])) {
     $_SESSION['resume_csrf'] = bin2hex(random_bytes(32));
 }

@@ -1,22 +1,45 @@
 <?php
 /**
- * Current job openings — single source of truth.
- * Used by job.php (full details + apply form) and index.php (simplified "Job" section).
- * Edit this array to add / remove listings.
+ * Job openings shown on the public site (index.php teaser + job.php).
+ * They are now managed in  Admin Panel > Careers  and stored in the `careers` table.
+ *
+ * Usage (unchanged):  $openings = require __DIR__ . '/includes/job-openings.php';
+ * Returns only OPEN careers, newest first. Each item has:
+ *   id, title, type, location, duration, salary, description, requirements (array of lines)
  */
-return [
-    [
-        'title' => 'Admin & Accounts Assistant',
-        'type' => 'Intern / Part-Time',
-        'company' => 'Kaiser Asage Sdn Bhd — Fire Protection System',
-        'location' => 'USJ 10, Taipan',
-        'salary' => 'Negotiable',
-        'duration' => '6 months',
-        'start' => 'ASAP (preferably August 2026)',
-        'requirements' => [
-            'Interested in Admin / Account work',
-            'Available for Intern or Part-Time placement',
-            'Willing to train alongside existing Account staff before maternity cover begins',
-        ],
-    ],
-];
+if (!isset($pdo) || !($pdo instanceof PDO)) {
+    if (isset($GLOBALS['pdo']) && $GLOBALS['pdo'] instanceof PDO) {
+        $pdo = $GLOBALS['pdo'];
+    } else {
+        require_once __DIR__ . '/../config/db.php';
+    }
+}
+
+$__rows = [];
+try {
+    $__rows = $pdo->query("SELECT * FROM careers WHERE is_active = 1 ORDER BY created_at DESC, id DESC")->fetchAll();
+} catch (PDOException $e) {
+    // Table not created yet (first run): create + seed it, then try once more.
+    try {
+        require_once __DIR__ . '/../admin/includes/ensure-schema.php';
+        ensure_careers_table($pdo);
+        $__rows = $pdo->query("SELECT * FROM careers WHERE is_active = 1 ORDER BY created_at DESC, id DESC")->fetchAll();
+    } catch (Throwable $e2) {
+        error_log('job-openings.php: ' . $e2->getMessage());
+        $__rows = [];
+    }
+}
+
+return array_map(function (array $r): array {
+    $reqs = array_values(array_filter(array_map('trim', preg_split('/\R/', (string) ($r['requirements'] ?? ''))), fn($l) => $l !== ''));
+    return [
+        'id'           => (int) $r['id'],
+        'title'        => $r['title'],
+        'type'         => $r['type'],
+        'location'     => $r['location'],
+        'duration'     => $r['duration'] !== '' ? $r['duration'] : '—',
+        'salary'       => $r['salary'],
+        'description'  => (string) ($r['description'] ?? ''),
+        'requirements' => $reqs,
+    ];
+}, $__rows);

@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/admin-auth.php';
 
-if (admin_logged_in()) { header('Location: dashboard.php'); exit; }
+if (admin_logged_in()) { header('Location: '. admin_home_url()); exit; }
 
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($user && password_verify($password, $user['password_hash'])) {
             admin_login_user($user);
-            header('Location: dashboard.php');
+            header('Location: ' . admin_home_url());
             exit;
         } else {
             $error = 'Incorrect email or password, or this account does not have admin/staff access.';

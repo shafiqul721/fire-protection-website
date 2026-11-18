@@ -51,6 +51,29 @@ function require_admin_role(): void {
     }
 }
 
+/**True when the signed-in account is full admin**/
+function is_admin_role(): bool {
+    return admin_logged_in() && ($_SESSION['admin_role'] ?? '') === 'admin';
+}
+
+/** Where each role lands after login / when bounced from a page they may not open. */
+function admin_home_url(): string {
+    return is_admin_role() ? 'dashboard.php' : 'my-dashboard.php';
+}
+
+/**
+ * Page-level guard for admin-only screens (e.g. Staff Management).
+ * Staff are redirected to their own dashboard with a friendly message instead of a bare 403.
+ */
+function require_admin_page(): void {
+    require_admin_login();
+    if (!is_admin_role()) {
+        admin_flash_set('error', 'That page is only available to Admin accounts.');
+        header('Location: my-dashboard.php');
+        exit;
+    }
+}
+
 function admin_login_user(array $user): void {
     session_regenerate_id(true);
     $_SESSION['admin_id'] = $user['id'];

@@ -11,6 +11,7 @@ try {
     die('<p style="font-family:sans-serif;padding:24px;">Database setup problem: ' . htmlspecialchars($e->getMessage()) . '</p>');
 }
 
+$isAdmin = is_admin_role(); // staff may only update quantities
 $active_page = 'inventory';
 $page_title = 'Maintenance & Inventory';
 $successMsg = admin_flash_get('success');
@@ -75,9 +76,9 @@ include __DIR__ . '/includes/admin-shell-open.php';
   <h2>Maintenance &amp; Inventory</h2>
   <div class="actions">
     <?php if (current_admin()['role'] === 'admin'): ?>
-      <button class="abtn" data-modal-open="manage-categories"><?= admin_icon('box', 15) ?> Manage Categories</button>
+      <button class="abtn" data-modal-open="manage-categories">...Manage Categories</button>
+      <button class="abtn abtn-primary" data-modal-open="add-item">...Add Item</button>
     <?php endif; ?>
-    <button class="abtn abtn-primary" data-modal-open="add-item"><?= admin_icon('plus', 15) ?> Add Item</button>
   </div>
 </div>
 
@@ -130,13 +131,16 @@ include __DIR__ . '/includes/admin-shell-open.php';
               <?php if (!empty($p['description'])): ?><div class="inv-card-desc"><?= htmlspecialchars($p['description']) ?></div><?php endif; ?>
               <div class="inv-card-meta"><span>RM <?= number_format((float)$p['price'], 2) ?></span><span><?= (int)$p['stock'] ?> in stock</span></div>
               <div class="inv-card-actions">
+                <?php if ($isAdmin): ?>
                 <button type="button" class="abtn abtn-sm abtn-primary" data-modal-open="edit-item"
                         data-product="<?= htmlspecialchars(json_encode([
                           'id' => (int)$p['id'], 'name' => $p['name'], 'category_id' => $p['category_id'] ?? null,
                           'description' => $p['description'] ?? '', 'price' => $p['price'], 'stock' => (int)$p['stock'],
                           'reorder_level' => (int)($p['reorder_level'] ?? 5), 'image' => $img
                         ]), ENT_QUOTES) ?>">Edit</button>
-                <button type="button" class="abtn abtn-sm" data-modal-open="qty-<?= $p['id'] ?>">Update Qty</button>
+                <?php endif; ?>
+                <button type="button" class="abtn abtn-sm<?= $isAdmin ? '' : ' abtn-primary' ?>" data-modal-open="qty-<?= $p['id'] ?>">Update Qty</button>
+                <?php if ($isAdmin): ?>
                 <form method="POST" action="ajax/inventory-action.php" style="display:inline;" id="remove-form-<?= $p['id'] ?>">
                   <input type="hidden" name="action" value="delete_item">
                   <input type="hidden" name="product_id" value="<?= $p['id'] ?>">
@@ -144,6 +148,7 @@ include __DIR__ . '/includes/admin-shell-open.php';
                   <button type="button" class="abtn abtn-sm abtn-danger"
                           onclick="confirmRemoveItem('remove-form-<?= $p['id'] ?>', <?= htmlspecialchars(json_encode($p['name']), ENT_QUOTES) ?>)">Remove</button>
                 </form>
+                <?php endif; ?>
               </div>
             </div>
           </div>
@@ -159,15 +164,16 @@ include __DIR__ . '/includes/admin-shell-open.php';
 <div class="panel">
   <h3>Stock Update Log</h3>
   <table>
-    <tr><th>Item</th><th>Change</th><th>Updated By</th><th>Date</th><th></th></tr>
+    <tr><th>Item</th><th>Change</th><th>Updated By</th><th>Date</th><?php if ($isAdmin): ?><th></th><?php endif; ?></tr>
     <?php if (empty($tickets)): ?>
-      <tr><td colspan="5" class="form-note">No stock changes logged yet — this fills in automatically whenever someone uses "Update Qty".</td></tr>
+      <tr><td colspan="<?= $isAdmin ? 5 : 4 ?>" class="form-note">No stock changes logged yet — this fills in automatically whenever someone uses "Update Qty".</td></tr>
     <?php else: foreach ($tickets as $t): ?>
       <tr>
         <td><?= htmlspecialchars($t['product_name'] ?? '—') ?></td>
         <td><?= htmlspecialchars($t['title']) ?></td>
         <td><?= htmlspecialchars($t['updated_by_name'] ?? '—') ?></td>
         <td><?= date('M j, Y g:i A', strtotime($t['created_at'])) ?></td>
+        <?php if ($isAdmin): ?>
         <td>
           <form method="POST" action="ajax/inventory-action.php" style="display:inline;" id="delete-log-form-<?= $t['id'] ?>">
             <input type="hidden" name="action" value="delete_ticket">
@@ -176,6 +182,7 @@ include __DIR__ . '/includes/admin-shell-open.php';
             <button type="button" class="abtn abtn-sm abtn-danger" onclick="confirmDeleteLog('delete-log-form-<?= $t['id'] ?>')">Delete</button>
           </form>
         </td>
+        <?php endif; ?>
       </tr>
     <?php endforeach; endif; ?>
   </table>
@@ -183,6 +190,7 @@ include __DIR__ . '/includes/admin-shell-open.php';
 
 <?php include __DIR__ . '/includes/admin-shell-close.php'; ?>
 
+<?php if ($isAdmin): ?>
 <!-- Add Item -->
 <div class="modal-overlay" id="modal-add-item">
   <div class="admin-modal">
@@ -348,6 +356,8 @@ document.getElementById('confirm-delete-log-btn').addEventListener('click', func
   </div>
 </div>
 
+<?php endif; // admin-only modals ?>
+
 <!-- Per-product Update Quantity modals -->
 <?php foreach ($allProducts as $p): ?>
 <div class="modal-overlay" id="modal-qty-<?= $p['id'] ?>">
@@ -407,6 +417,7 @@ document.getElementById('confirm-delete-log-btn').addEventListener('click', func
     else if (img) img.remove();
     zone.querySelector('.img-drop-hint').style.display = url ? 'none' : '';
   }
+  <?php if ($isAdmin): ?>
   bindZone('add-img');
 
   // ---------- Edit modal ----------
@@ -428,5 +439,6 @@ document.getElementById('confirm-delete-log-btn').addEventListener('click', func
     setPreview(document.getElementById('edit-img-zone'), p.image);
     rmBtn.style.display = p.image ? '' : 'none';
   }));
+  <?php endif; ?>
 })();
 </script>

@@ -6,15 +6,20 @@
 require_once __DIR__ . '/icons.php';
 $admin = current_admin();
 
+$isAdminRole = ($admin['role'] ?? '') === 'admin';
+
 $nav_items = [
-    'dashboard' => ['label' => 'Dashboard', 'icon' => 'dashboard', 'href' => 'dashboard.php'],
-    'staff' => ['label' => 'Staff Management', 'icon' => 'staff', 'href' => 'staff.php'],
+    'dashboard' => ['label' => $isAdminRole ? 'Dashboard' : 'My Dashboard', 'icon' => 'dashboard', 'href' => $isAdminRole ? 'dashboard.php' : 'my-dashboard.php'],
+    'staff' => ['label' => 'Staff Management', 'icon' => 'staff', 'href' => 'staff.php', 'admin_only' => true],
     'inventory' => ['label' => 'Maintenance & Inventory', 'icon' => 'inventory', 'href' => 'inventory.php'],
     'calendar' => ['label' => 'Calendar', 'icon' => 'calendar', 'href' => 'calendar.php'],
     'sales' => ['label' => 'Sales & Order', 'icon' => 'sales', 'href' => 'sales.php'],
     'appointments' => ['label' => 'Appointments', 'icon' => 'appointments', 'href' => 'appointments.php'],
     'applicants' => ['label' => 'Applicants', 'icon' => 'applicants', 'href' => 'applicants.php'],
+    'careers' => ['label' => 'Careers', 'icon' => 'careers', 'href' => 'careers.php'],
 ];
+// staff never see admin-only items, so filter them out
+$nav_items = array_filter($nav_items, fn($i) => $isAdminRole || empty($i['admin_only']));
 
 // live counts for the notification bell
 $pendingOrders = (int) $pdo->query("SELECT COUNT(*) FROM orders WHERE fulfillment_status = 'pending' AND status = 'paid'")->fetchColumn();

@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/admin-auth.php';
-require_admin_login();
+require_admin_page(); // Staff Management is Admin-only
 
 $active_page = 'staff';
 $page_title = 'Staff Management';
