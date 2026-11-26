@@ -51,9 +51,7 @@ include __DIR__ . '/includes/admin-head.php';
       <button type="submit" class="abtn abtn-primary" style="width:100%; justify-content:center; padding:12px;">Sign In</button>
     </form>
 
-    <div class="admin-demo-note">
-      Demo accounts (change/remove before production): <code>admin@kaiser.com</code> or <code>alex@kaiser.com</code> — password <code>Password123!</code> for all seeded accounts.
-    </div>
+    
   </div>
 </div>
 </body>
