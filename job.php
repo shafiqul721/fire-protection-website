@@ -92,7 +92,7 @@ include __DIR__ . '/includes/header.php';
 <section class="section">
   <div class="container" style="max-width:760px;">
 
-    <!-- Current Openings -->
+   <!-- Current Openings -->
     <div class="openings-list">
       <h2 style="font-size:20px; margin-bottom:16px;">Current Openings</h2>
       <?php foreach ($openings as $job): ?>
@@ -104,12 +104,14 @@ include __DIR__ . '/includes/header.php';
             </div>
             <button type="button" class="btn btn-accent btn-sm apply-btn" data-position="<?= htmlspecialchars($job['title'] . ' (' . $job['type'] . ')') ?>">Apply Now</button>
           </div>
-          <p class="section-sub" style="margin:10px 0 14px;"><?= htmlspecialchars($job['company']) ?></p>
+          <?php if (!empty($job['company'])): ?>
+  <p class="section-sub" style="margin:10px 0 14px;"><?= htmlspecialchars($job['company']) ?></p>
+<?php endif; ?>
           <div class="opening-meta">
-            <div><strong>Location:</strong> <?= htmlspecialchars($job['location']) ?></div>
-            <div><strong>Salary:</strong> <?= htmlspecialchars($job['salary']) ?></div>
-            <div><strong>Duration:</strong> <?= htmlspecialchars($job['duration']) ?></div>
-            <div><strong>Start:</strong> <?= htmlspecialchars($job['start']) ?></div>
+            <div><strong>Location:</strong> <?= htmlspecialchars($job['location'] ?? 'N/A') ?></div>
+            <div><strong>Salary:</strong> <?= htmlspecialchars($job['salary'] ?? 'N/A') ?></div>
+            <div><strong>Duration:</strong> <?= htmlspecialchars($job['duration'] ?? 'N/A') ?></div>
+            <div><strong>Start:</strong> <?= htmlspecialchars($job['start'] ?? 'To be confirmed') ?></div>
           </div>
           <p style="font-weight:600; font-size:13.5px; margin:14px 0 6px;">We're looking for candidates who are:</p>
           <ul style="list-style:disc; padding-left:20px;">
@@ -120,6 +122,7 @@ include __DIR__ . '/includes/header.php';
         </div>
       <?php endforeach; ?>
     </div>
+
 
     <div class="form-card" id="applyForm">
       <?php if ($errors): ?>
