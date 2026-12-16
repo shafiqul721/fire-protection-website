@@ -32,8 +32,8 @@ if (is_array($session) && ($session['payment_status'] ?? '') === 'paid') {
     $stmt->execute([$sessionId, current_user()['id']]);
 
     // rowCount() is 0 on a page refresh (already paid), so check the real state instead
-    $check = $pdo->prepare('SELECT status FROM orders WHERE stripe_session_id = ?');
-    $check->execute([$sessionId]);
+    $check = $pdo->prepare('SELECT id, status FROM orders WHERE stripe_session_id = ? AND user_id = ?');
+    $check->execute([$sessionId, current_user()['id']]);
     $row = $check->fetch();
     if (!$row) {
         stripe_log("Paid session $sessionId has no matching order row.");
@@ -42,7 +42,11 @@ if (is_array($session) && ($session['payment_status'] ?? '') === 'paid') {
     }
 
     cart_clear();
-    header('Location: ../order.php?id=' . ($order['id'] ?? '') . '&new=1');
+    if ($row) {
+        header('Location: ../order.php?id=' . (int) $row['id'] . '&new=1');
+    } else {
+        header('Location: ../order-history.php');
+    }
     exit;
 }
 
