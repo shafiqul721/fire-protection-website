@@ -153,7 +153,7 @@ include __DIR__ . '/includes/header.php';
             <tr>
               <td>
                 <div class="invoice-item">
-                  <img class="no-print" src="assets/images/products/<?= htmlspecialchars($item['image']) ?>" alt="<?= htmlspecialchars($item['name']) ?>">
+                  <?php $__img = trim((string) ($item['image'] ?? '')); if ($__img !== ''): ?><img class="no-print" src="<?= htmlspecialchars(strpos($__img, '/') !== false ? $__img : 'assets/images/products/' . $__img) ?>" alt="<?= htmlspecialchars($item['name']) ?>"><?php endif; ?>
                   <span><?= htmlspecialchars($item['name']) ?></span>
                 </div>
               </td>
