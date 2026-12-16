@@ -207,7 +207,7 @@ include __DIR__ . '/includes/admin-shell-open.php';
             <?php foreach ($categories as $cat): ?><option value="<?= $cat['id'] ?>"><?= htmlspecialchars($cat['name']) ?></option><?php endforeach; ?>
           </select>
         </div>
-        <div class="mfield"><label>Description (optional)</label><textarea name="description" rows="2"></textarea></div>
+        <div class="mfield"><label>Description</label><textarea name="description" rows="3" maxlength="300" required placeholder="One or two sentences: what it is and where it is used."></textarea></div>
         <div class="mfield"><label>Photo (optional)</label><?= img_drop_field('add-img') ?></div>
         <div class="mfield"><label>Price (RM)</label><input type="number" step="0.01" min="0" name="price" required></div>
         <div class="mfield"><label>Starting Stock</label><input type="number" min="0" name="stock" value="0" required></div>
@@ -345,7 +345,7 @@ document.getElementById('confirm-delete-log-btn').addEventListener('click', func
           <?php foreach ($categories as $cat): ?><option value="<?= $cat['id'] ?>"><?= htmlspecialchars($cat['name']) ?></option><?php endforeach; ?>
         </select>
       </div>
-      <div class="mfield"><label>Description</label><textarea name="description" id="edit-description" rows="3"></textarea></div>
+      <div class="mfield"><label>Description</label><textarea name="description" id="edit-description" rows="3" maxlength="300" required placeholder="One or two sentences: what it is and where it is used."></textarea></div>
       <div class="mfield"><label>Price (RM)</label><input type="number" step="0.01" min="0" name="price" id="edit-price" required></div>
       <div class="mfield"><label>Stock</label><input type="number" min="0" name="stock" id="edit-stock" required></div>
       <div class="modal-actions">

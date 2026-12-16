@@ -52,7 +52,9 @@ if ($action === 'add_item') {
     $stock = (int) ($_POST['stock'] ?? 0);
     $reorderLevel = 5; // fixed default (field removed from the form); only drives the Low badge
 
-    if ($name !== '' && $categoryId) {
+    if ($name !== '' && $categoryId && $description === '') {
+        admin_flash_set('error', 'Please add a short description so customers know what the item is.');
+    } elseif ($name !== '' && $categoryId) {
         [$imgPath, $imgErr] = save_product_image($_FILES['image'] ?? null);
         if ($imgErr) {
             admin_flash_set('error', $imgErr);
@@ -79,6 +81,8 @@ if ($action === 'add_item') {
 
     if (!$existing || $name === '' || !$categoryId) {
         admin_flash_set('error', 'Please provide an item name and choose a category.');
+    } elseif ($description === '') {
+        admin_flash_set('error', 'Please add a short description so customers know what the item is.');
     } else {
         [$newImg, $imgErr] = save_product_image($_FILES['image'] ?? null);
         if ($imgErr) {
