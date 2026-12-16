@@ -1,71 +1,73 @@
-# KAISER Fire Protection — Customer Webpage (Module 1)
+# Fire Protection Company Website (Diploma Capstone Project)
 
-A PHP + MySQL customer-facing website for a fire protection contractor, built from your wireframes: public landing page, login/register, logged-in home, service catalogue, appointment booking, equipment sales with Stripe checkout, and job applications.
+A team-built website for a real fire protection company in Malaysia, created as the capstone project for the Diploma in Computer Science at INTI International University and Colleges (September to December 2026).
 
-> **Company name**: I used "KAISER" as a placeholder, guessed from the `info@kaiser` email shown in your footer wireframe. Change it in one place: `config/app.php` → `SITE_NAME`.
+It has two parts that share one database: a **customer website** (services, appointment booking, equipment shop with card payments, job applications) and a **staff/admin back office** (dashboard, staff and tasks, inventory, orders, appointments, careers).
 
----
+> **About this repository:** this is a team project. This copy is published on my GitHub with my teammates' permission, with the full commit history kept so everyone's work stays credited. It contains **sample data only**. No real customer data, passwords or API keys are included.
 
-## 1. Install into XAMPP
+## My contributions
 
-1. Copy the whole `firesafe` folder into your XAMPP `htdocs` directory, e.g. `C:\xampp\htdocs\firesafe` (Windows) or `/Applications/XAMPP/htdocs/firesafe` (Mac).
-2. Start **Apache** and **MySQL** from the XAMPP control panel.
+I worked in a team of three. My commits are in the history under "Mohammad Shuvo" and my student account. I worked on:
 
-## 2. Import the database
+- **First version of the customer website:** public landing page, login/register, services, appointment booking and the cart, plus the main stylesheet.
+- **Appointment address section** (`assets/js/appointment-address.js`, `includes/my-address.php`): typing a postcode fills in the state and city, typing a city suggests its postcodes, and the form validates each field live. The browser and the server use the same Malaysian postcode data, so both apply the same rules.
+- **Anti-bot check on login and register** (`includes/captcha.php`): a maths question whose answer is kept in the PHP session, so it is never sent to the page. Each question is single-use and expires after 15 minutes. It also has a hidden honeypot field, a minimum-answer-time check, and a 60-second lock-out after 5 wrong answers.
+- **Jobs section:** the public job openings shown on the site and linked to the application page.
+- **Validation and fixes:** name and email validation, login fixes for normal users, the cancel-order flow, appointment page fixes, product descriptions and admin product images, and a WhatsApp link in the footer.
 
-1. Open **phpMyAdmin** (`http://localhost/phpmyadmin`).
-2. Click **Import**, choose `database/schema.sql`, and run it.
-   - This creates the `kaiser_fire` database with all tables and seeds the 3 service categories + 6 sample products.
-3. If your MySQL root user has a password (rare on default XAMPP), update it in `config/db.php`.
+**Teammates** (from the commit history):
+- **Owen:** admin back office, including staff and task management, the dashboard, calendar, inventory, database migrations and job listing updates.
+- **Crystal:** admin sales and orders, including the interactive sales chart, order cancellation, payment-failed handling, Stripe payment sync, notifications and CV downloads for applicants.
 
-## 3. Configure the site
+## Features
 
-Open `config/app.php` and adjust:
-- `SITE_NAME` — your real company name
-- `SITE_URL` — must match your actual local path, e.g. `http://localhost/firesafe`
-- `SITE_EMAIL`, `SITE_PHONE`, `SITE_FAX`, `SITE_ADDRESS` — footer contact details
-- `DELIVERY_FEE`, `SST_RATE` — pricing rules used on the cart
+**Customer website**
+- Landing page, services, about and contact, with a 3D fire extinguisher on the home page
+- Register and login with the anti-bot check
+- Appointment booking with address validation
+- Equipment shop with cart, delivery fee and 6% SST, and Stripe Checkout (test mode)
+- Job openings and CV upload for applicants
 
-## 4. Set up Stripe (for the sale.php checkout)
+**Admin back office** (`/admin`)
+- Role-based login for staff and admins
+- Dashboard, staff management and task tracker, calendar
+- Inventory and maintenance tickets
+- Sales report and order handling (approve, dispatch, cancel)
+- Appointment approval with staff assignment
+- Careers management and applicant CVs
 
-1. Create a free account at https://dashboard.stripe.com (test mode is fine for development).
-2. Copy your **test** Publishable key and Secret key from https://dashboard.stripe.com/test/apikeys.
-3. Paste them into `config/stripe.php`.
-4. Test payments using Stripe's test card `4242 4242 4242 4242`, any future expiry date, any CVC.
+## Tech stack
 
-No Composer / Stripe SDK install needed — checkout is done with plain cURL calls to Stripe's REST API (see `stripe/create-checkout-session.php`).
+- **Back end:** PHP (PDO), MySQL
+- **Front end:** JavaScript, HTML, CSS
+- **Payments:** Stripe Checkout (test mode, plain cURL calls to the REST API)
+- **Tools:** Git, GitHub, XAMPP
 
-## 5. Open the site
+<!-- Screenshots: add images to docs/screenshots/ and show them here, for example:
+![Appointment page](docs/screenshots/appointment.png)
+-->
 
-Visit `http://localhost/firesafe/index.php`.
+## Run it locally (XAMPP)
 
----
+1. Copy this folder into `C:\xampp\htdocs\` (folder name `KaiserAsage-prepared`, or rename it and update `SITE_URL` in `config/app.php`). Start **Apache** and **MySQL**.
+2. In phpMyAdmin, import `database/schema.sql`. This creates the `kaiser_fire` database with sample products and categories.
+3. Select the `kaiser_fire` database and import `admin/database/module2_migration.sql` to add the admin tables.
+4. Copy `config/local.example.php` to `config/local.php` and enter your local database settings. This file is ignored by Git.
+5. Optional: add your own Stripe **test** keys to `config/local.php` (`LOCAL_STRIPE_PUBLISHABLE_KEY` and `LOCAL_STRIPE_SECRET_KEY`). Test card: `4242 4242 4242 4242`, any future date, any CVC.
+6. Open `http://localhost/KaiserAsage-prepared/` and the admin at `/admin/login.php`.
 
-## Page map
+> **Demo accounts:** the migration creates fake staff and admin accounts for local testing only. Change or delete them, and do not deploy this project to a public server as it is.
 
-| File | Access | Purpose |
-|---|---|---|
-| `index.php` | Public | Landing page — hero, About, 3 service cards |
-| `login.php` | Public | Sliding sign-in / sign-up panel |
-| `home.php` | Logged-in | Post-login landing — About/Quality Policy, 3D fire extinguisher, Standards list |
-| `product.php` | Logged-in | 3 tabbed service categories with full descriptions |
-| `appointment.php?type=installation\|maintenance` | Logged-in | Booking form → `appointments` table |
-| `sale.php` | Logged-in | Equipment catalogue + live cart + Stripe checkout |
-| `job.php` | Logged-in | Job application form with CV upload |
-| `success.php?type=appointment\|job\|order` | Logged-in | Shared confirmation screen |
-| `staff-login.php` / `admin-login.php` | Public | Placeholders — Module 2 will build these out |
+## What I learned
 
-## Notable implementation decisions (please review)
+- Building and validating forms in PHP and JavaScript, with the same rules on the browser and the server.
+- Basic login security: password hashing, sessions, and simple anti-bot techniques.
+- Working in a team with Git: branches, merges, resolving conflicts and reviewing each other's work.
+- Learning PHP while building, using AI tools to help, and making sure I understood the code before using it.
 
-- **"Logout on browser close"** is implemented as a session cookie with `lifetime = 0`, which expires the moment the browser is fully closed (not just the tab). True tab-close detection isn't reliably possible in any browser, so this is the closest faithful equivalent. If you actually meant an *idle timeout* (e.g. auto-logout after 15 minutes of inactivity), let me know and I'll add that instead.
-- **Emails are not actually sent yet.** The appointment/job success messages promise a follow-up email, but no SMTP is configured. Wire up `PHPMailer` or your SMTP provider in `appointment.php` / `job.php` once you have mail credentials — I left clear insertion points but didn't want to guess your mail server.
-- **Social login buttons** (Google/Facebook/GitHub/LinkedIn) on `login.php` are visual only — real OAuth needs API keys/app registration on each platform, which is its own scope.
-- **CV uploads** are capped at 2MB, accept only `.pdf/.doc/.docx`, and are saved to `uploads/cv/` (which has a `.htaccess` blocking script execution as a safety measure).
-- **Product/About/hero images** are all placeholder boxes (dashed pattern) — swap them for real photography by replacing the `.img-placeholder` divs with `<img>` tags.
-- I added **"Make an Appointment" / "Shop Equipment" CTA buttons** at the bottom of each `product.php` tab. Your wireframe didn't show explicit buttons there, but the navigation flow needed a way to get from browsing services to actually booking/buying — flag it if you'd rather remove them.
+## What I would improve
 
-## Tech notes
-
-- Sessions/auth: plain PHP sessions + `password_hash()` — no external auth library.
-- Cart: server-side session cart (`includes/cart.php`); prices are always re-read from the `products` table so nothing can be tampered with client-side.
-- 3D extinguisher: built from primitive Three.js geometries (no external 3D model file), loaded from CDN (`cdnjs`/`unpkg`, r128 — the last version with a plain `<script>` global build). Drag to rotate, auto-rotates when idle.
+- Add automated tests for the validation and order logic.
+- Remove the shared demo accounts and add a proper first-run admin setup.
+- Improve the mobile layout and compress the large hero images.
